@@ -1,0 +1,160 @@
+# SLO: 99.5 % of orders-api requests succeed over 30 days (error budget 0.5 %).
+#
+# SLI (exact):   requests counted by orders-api itself on its public port, success = HTTP status < 500.
+#                ratio = sum(rate(http_requests_total{code=~"5.."})) / sum(rate(http_requests_total))
+#                per namespace (= per environment). With traffic and no 5xx the ratio is 0, not empty
+#                (`or 0 * ...`); with no traffic at all it is empty, and OrdersApiSliMissing pages.
+# Window:        the 30-day window is capped by Prometheus' own history, which starts at the last
+#                `make up` (Prometheus storage lives in the cluster). See docs/definitions.md.
+# Not counted:   requests that never reach a pod (gateway errors, no endpoints). The k6 client-side
+#                error rate is recorded next to this in drills to show that gap.
+#
+# Alerts follow the multi-window, multi-burn-rate method (Google SRE Workbook, ch. 5):
+#   page   : 2 % of the budget in 1 h (burn 14.4) or 5 % in 6 h (burn 6)
+#   ticket : 10 % of the budget in 3 d (burn 1) or in 1 d (burn 3)
+#   page   : the SLI itself is gone for 10 min (scrape broken, pods gone, labels changed) in production
+# Each long window has a short window (1/12 of it) so the alert stops soon after the problem does.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-orders-api
+  namespace: monitoring
+spec:
+  groups:
+    - name: slo-orders-api.sli
+      interval: 15s
+      rules:
+        - record: orders:sli_errors:ratio_rate5m
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[5m]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[5m]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[5m]))
+        - record: orders:sli_errors:ratio_rate30m
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[30m]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[30m]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[30m]))
+        - record: orders:sli_errors:ratio_rate1h
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[1h]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[1h]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[1h]))
+        - record: orders:sli_errors:ratio_rate2h
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[2h]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[2h]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[2h]))
+        - record: orders:sli_errors:ratio_rate6h
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[6h]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[6h]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[6h]))
+
+    - name: slo-orders-api.sli-long
+      interval: 1m
+      rules:
+        - record: orders:sli_errors:ratio_rate1d
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[1d]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[1d]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[1d]))
+        - record: orders:sli_errors:ratio_rate3d
+          expr: |
+            (
+              sum by (namespace) (rate(http_requests_total{job="orders-api", code=~"5.."}[3d]))
+              or
+              0 * sum by (namespace) (rate(http_requests_total{job="orders-api"}[3d]))
+            )
+            /
+            sum by (namespace) (rate(http_requests_total{job="orders-api"}[3d]))
+        - record: orders:sli_errors:ratio_rate30d
+          expr: |
+            (
+              sum by (namespace) (increase(http_requests_total{job="orders-api", code=~"5.."}[30d]))
+              or
+              0 * sum by (namespace) (increase(http_requests_total{job="orders-api"}[30d]))
+            )
+            /
+            sum by (namespace) (increase(http_requests_total{job="orders-api"}[30d]))
+        # 1 = budget untouched, 0 = budget spent, < 0 = SLO broken.
+        - record: orders:error_budget_remaining:ratio30d
+          expr: 1 - (orders:sli_errors:ratio_rate30d / 0.005)
+
+    - name: slo-orders-api.alerts
+      rules:
+        - alert: OrdersApiErrorBudgetFastBurn
+          expr: |
+            (
+              orders:sli_errors:ratio_rate1h > (14.4 * 0.005)
+              and
+              orders:sli_errors:ratio_rate5m > (14.4 * 0.005)
+            )
+            or
+            (
+              orders:sli_errors:ratio_rate6h > (6 * 0.005)
+              and
+              orders:sli_errors:ratio_rate30m > (6 * 0.005)
+            )
+          for: 2m
+          labels:
+            severity: page
+            slo: orders-api-availability
+          annotations:
+            summary: "orders-api in {{ $labels.namespace }} is burning its error budget fast"
+            description: "Error ratio over 5m is {{ with printf `orders:sli_errors:ratio_rate5m{namespace=\"%s\"}` $labels.namespace | query }}{{ . | first | value | humanizePercentage }}{{ end }}. At this rate the 30-day budget is gone in under 5 days."
+            runbook_url: https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/error-budget-fast-burn.md
+        - alert: OrdersApiErrorBudgetSlowBurn
+          expr: |
+            (
+              orders:sli_errors:ratio_rate1d > (3 * 0.005)
+              and
+              orders:sli_errors:ratio_rate2h > (3 * 0.005)
+            )
+            or
+            (
+              orders:sli_errors:ratio_rate3d > (1 * 0.005)
+              and
+              orders:sli_errors:ratio_rate6h > (1 * 0.005)
+            )
+          for: 15m
+          labels:
+            severity: ticket
+            slo: orders-api-availability
+          annotations:
+            summary: "orders-api in {{ $labels.namespace }} is spending its error budget faster than it accrues"
+            runbook_url: https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/error-budget-slow-burn.md
+        # Without this, a broken scrape makes every burn-rate alert above evaluate on nothing, silently.
+        - alert: OrdersApiSliMissing
+          expr: absent_over_time(http_requests_total{job="orders-api", namespace="production"}[10m])
+          for: 5m
+          labels:
+            severity: page
+            slo: orders-api-availability
+            namespace: production
+          annotations:
+            summary: "No orders-api request metrics from production for 15 minutes: the SLO is not being measured"
+            runbook_url: https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/sli-missing.md

@@ -1,0 +1,50 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-lab
+  namespace: monitoring
+spec:
+  groups:
+    - name: platform-lab.recovery
+      rules:
+        # RPO depends on backups actually happening. Interval is 15 min; one missed run = ticket:
+        # last success older than 20 min (interval + 5 min for the dump), held for 2 min.
+        - alert: OrdersDbBackupMissing
+          expr: |
+            (time() - max by (namespace) (kube_cronjob_status_last_successful_time{cronjob="orders-db-backup"})) > 1200
+            or
+            (
+              max by (namespace) (kube_cronjob_info{cronjob="orders-db-backup"})
+              unless on (namespace)
+              max by (namespace) (kube_cronjob_status_last_successful_time{cronjob="orders-db-backup"})
+            )
+            and on (namespace)
+            (time() - max by (namespace) (kube_cronjob_created{cronjob="orders-db-backup"})) > 3600
+          for: 2m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "No successful database backup in {{ $labels.namespace }} for more than 20 minutes"
+            runbook_url: https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/backup-missing.md
+
+    - name: platform-lab.delivery
+      rules:
+        # Argo Rollouts exports its own `namespace` label; Prometheus keeps it as `exported_namespace`.
+        - alert: OrdersApiRolloutAborted
+          expr: max by (exported_namespace, name) (rollout_info{name="orders-api", phase="Degraded"}) == 1
+          for: 1m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "Canary of orders-api in {{ $labels.exported_namespace }} was aborted; stable version serves 100 %"
+            runbook_url: https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/rollout-aborted.md
+        # Analysis without enough canary traffic is inconclusive and the rollout pauses, waiting for a
+        # person. A pause nobody sees is a release stuck half-way: ticket after 10 minutes.
+        - alert: OrdersApiRolloutPaused
+          expr: max by (exported_namespace, name) (rollout_info{name="orders-api", phase="Paused"}) == 1
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: "Canary of orders-api in {{ $labels.exported_namespace }} has been paused for 10 minutes (analysis inconclusive)"
+            runbook_url: https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/rollout-aborted.md
