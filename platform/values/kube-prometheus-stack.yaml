@@ -1,4 +1,4 @@
-# Metrics, rules, alert routing and dashboards. Prometheus, Alertmanager and Grafana run on the
+# Metrics, rules, alert routing and dashboards. Prometheus, Alertmanager, Grafana and kube-state-metrics run on the
 # control-plane node so that stopping a worker in a drill does not interrupt the measurement.
 
 crds:
@@ -118,6 +118,11 @@ grafana:
     requests: { cpu: 50m, memory: 128Mi }
 
 kube-state-metrics:
+  # With the rest of the observability: drill 2 lost every kube_* series for minutes when the
+  # worker it ran on was stopped.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
   resources:
     requests: { cpu: 10m, memory: 32Mi }
 
