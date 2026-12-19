@@ -27,10 +27,15 @@ evidence_dir() {
   echo "$d"
 }
 
+# ensure_ca: export the lab CA of the cluster that runs now. Every `make up` creates a new CA,
+# so a file kept from an earlier cluster is replaced; it is kept only if the cluster has none yet.
 ensure_ca() {
-  if [ ! -s "$CA" ]; then
-    kubectl -n cert-manager get secret lab-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > "$CA"
+  local now
+  now="$(kubectl -n cert-manager get secret lab-root-ca -o jsonpath='{.data.ca\.crt}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+  if [ -n "$now" ]; then
+    [ "$now" = "$(cat "$CA" 2>/dev/null)" ] || printf '%s\n' "$now" > "$CA"
   fi
+  [ -s "$CA" ] || die "lab CA not available yet (cert-manager secret lab-root-ca)"
 }
 
 # prom QUERY: instant Prometheus query through the Gateway; prints the first value or "none".
