@@ -85,4 +85,4 @@ held orders up to 15:44:35, the last before the destroy was 15:56:35.
 - fix(drills): the rebuild drill records a missed `make up` deadline and carries on to the
   restore; the "before" query no longer loses its quotes (the first run printed `THH24` for the
   hour of the newest order).
-- `make up` time: images to be kept between rebuilds, then this drill run again.
+- feat(infra): pull-through image caches outside the cluster (`scripts/registry-cache.sh`), kept across `make down`; the first `make up` fills them. The warm rebuild time is not measured yet.
