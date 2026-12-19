@@ -22,8 +22,8 @@ for env in staging production; do
     exit 1
   fi
   echo "== $env"
-  helm lint "$CHART" -f "$values" "${set_digest[@]}" --quiet
-  helm template orders-api "$CHART" -n "$env" -f "$values" "${set_digest[@]}" | "${KC[@]}" -
+  helm lint "$CHART" -f "$values" ${set_digest[@]+"${set_digest[@]}"} --quiet
+  helm template orders-api "$CHART" -n "$env" -f "$values" ${set_digest[@]+"${set_digest[@]}"} | "${KC[@]}" -
 done
 
 echo "== platform/"
