@@ -1,7 +1,10 @@
-# Production changes only by promotion: the chart comes from the promoted tag (written by
-# promote.yml on the line marked promoted-chart-revision), the values from main. A change to the
-# chart on main therefore reaches staging at once and production only with the next tag.
-# Until the first promotion the chart revision is main.
+# Production changes only by promotion. Everything comes from the promoted tag (chart and
+# apps/orders-api/values-production.yaml at that tag) except the image digest, which promote.yml
+# writes below as a Helm parameter on main. Both marked lines change in one promotion commit, so
+# reverting that commit (make rollback-production) restores the previous production exactly.
+#
+# One revision for chart and values on purpose: Argo CD refuses to read the same repository at
+# two revisions in one Application (chart at a tag, values at main).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -13,17 +16,17 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
-  sources:
-    - repoURL: https://github.com/vladimirazarov/platform-lab.git
-      targetRevision: v0.1.0 # promoted-chart-revision
-      path: apps/orders-api/chart
-      helm:
-        releaseName: orders-api
-        valueFiles:
-          - $values/apps/orders-api/values-production.yaml
-    - repoURL: https://github.com/vladimirazarov/platform-lab.git
-      targetRevision: main
-      ref: values
+  source:
+    repoURL: https://github.com/vladimirazarov/platform-lab.git
+    targetRevision: v0.1.0 # promoted-chart-revision
+    path: apps/orders-api/chart
+    helm:
+      releaseName: orders-api
+      valueFiles:
+        - ../values-production.yaml
+      parameters:
+        - name: image.digest
+          value: "sha256:27eff061bd14154eff083a95acd9f1900f0931e30eef724c6daa265aef9d527b" # promoted-digest
   destination:
     server: https://kubernetes.default.svc
     namespace: production

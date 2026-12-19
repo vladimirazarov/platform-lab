@@ -96,7 +96,11 @@ release_ready() {
   repo="$(sed -nE 's/^  repository: (.*)$/\1/p' "$ROOT/apps/orders-api/chart/values.yaml")"
   name="${repo#ghcr.io/}"
   for env in staging production; do
-    digest="$(sed -nE 's/^  digest: "?([^"]*)"?.*/\1/p' "$ROOT/apps/orders-api/values-$env.yaml")"
+    if [ "$env" = production ]; then
+      digest="$(sed -nE 's/^ +value: "?(sha256:[0-9a-f]{64})"? # promoted-digest$/\1/p' "$ROOT/platform/apps/orders-api-production.yaml")"
+    else
+      digest="$(sed -nE 's/^  digest: "?([^"]*)"?.*/\1/p' "$ROOT/apps/orders-api/values-staging.yaml")"
+    fi
     if [ -z "$digest" ]; then
       die "no image pinned for $env yet. One-time setup:
     1. git push origin main          -> the release workflow builds, scans and pins staging

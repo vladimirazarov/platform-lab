@@ -9,12 +9,12 @@ cd "$ROOT" || exit 1
 git diff --quiet && git diff --cached --quiet || die "working tree has uncommitted changes"
 git pull --ff-only --quiet origin main
 
-commit="$(git log --format=%H --grep '^chore(production): promote' -1 -- apps/orders-api/values-production.yaml)"
+commit="$(git log --format=%H --grep '^chore(production): promote' -1 -- platform/apps/orders-api-production.yaml)"
 [ -n "$commit" ] || die "no promotion commit found"
 log "reverting $(git log --format='%h %s' -1 "$commit")"
 git revert --no-commit "$commit"
 git commit --quiet -m "revert(production): roll back $(git log -1 --format=%s "$commit" | sed -E 's/^chore\(production\): //')" -m "Reverts: $commit"
-want="$(sed -nE 's/^  digest: "?(sha256:[0-9a-f]{64})"?.*/\1/p' apps/orders-api/values-production.yaml)"
+want="$(sed -nE 's/^ +value: "?(sha256:[0-9a-f]{64})"? # promoted-digest$/\1/p' platform/apps/orders-api-production.yaml)"
 git push --quiet origin HEAD:main
 t0=$(epoch)
 argo_refresh orders-api-production

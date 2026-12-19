@@ -118,7 +118,7 @@ sequenceDiagram
   RO->>P: canary error ratio, every 30 s
   Dev->>GH: push tag vX.Y.Z
   GH->>CI: promote.yml: digest built from the tagged commit, attestation verified
-  CI->>GH: commit digest to values-production.yaml, chart revision = tag
+  CI->>GH: commit digest + revision = tag to production's Application
   A->>A: sync production (chart at the tag) -> same canary steps
 ```
 

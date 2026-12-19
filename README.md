@@ -91,8 +91,10 @@ curl --cacert .lab/ca.crt -X POST https://orders.localhost/orders \
 3. Argo CD syncs staging: migrations (expand/contract) run first, then a canary.
 4. A tag `vX.Y.Z` on a commit of `main` promotes the image built from that commit (found by the
    `Source-Commit` trailer of its staging pin; for a commit without a new image, the digest
-   staging ran at it) to [values-production.yaml](apps/orders-api/values-production.yaml), after
-   verifying its attestation, and points production's chart at the tag. Nothing is rebuilt, and
+   staging ran at it), after verifying its attestation. One commit on `main` writes that digest
+   and the tag into [production's Application](platform/apps/orders-api-production.yaml); Argo CD
+   then reads the chart and [values-production.yaml](apps/orders-api/values-production.yaml) at
+   the tag. Nothing is rebuilt, and
    a chart change on `main` reaches production only with the next tag
    ([promote.yml](.github/workflows/promote.yml)).
 5. Production runs the same canary. A failed analysis aborts it automatically; a manual rollback

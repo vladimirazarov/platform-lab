@@ -1,10 +1,8 @@
-# production: changes only by promotion (.github/workflows/promote.yml) or by reverting a promotion.
+# production: Argo CD reads this file at the promoted tag, not at main. A change here reaches
+# production with the next v* tag. The image digest is not here: promote.yml writes it into
+# platform/apps/orders-api-production.yaml (line marked promoted-digest).
 environment: production
 hostname: orders.localhost
-
-image:
-  # Copied from staging by the promotion workflow on a v* tag. Do not edit by hand.
-  digest: "sha256:27eff061bd14154eff083a95acd9f1900f0931e30eef724c6daa265aef9d527b"
 
 # Changing this annotation creates a new revision without a new image (make demo).
 podAnnotations:

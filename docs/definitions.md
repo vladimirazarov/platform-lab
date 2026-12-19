@@ -112,8 +112,9 @@ Moving production to a tagged commit of `main`, triggered by a `v*` Git tag:
   its staging pin; for a tagged commit that did not change `service/`, the digest staging ran at
   that commit. A tag on a commit whose image is not built yet fails, rather than promoting the
   previous image.
-- **chart** = the chart at the tag: production's Argo CD Application follows the tag, staging
-  follows `main`.
+- **chart and production values** = as they are at the tag: production's Argo CD Application
+  reads one revision, the tag; staging follows `main`. The digest is a Helm parameter in that
+  Application, written by the same promotion commit.
 
 The image is never rebuilt: the workflow verifies the digest exists and carries a provenance
 attestation from this repository's release workflow (`.github/workflows/promote.yml`).

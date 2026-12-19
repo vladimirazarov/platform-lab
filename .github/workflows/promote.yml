@@ -1,7 +1,8 @@
 # A v* tag promotes to production:
 #   - the image digest built from the tagged commit (found by its Source-Commit trailer), or, for a
 #     tag on a commit that did not change service/, the digest staging ran at that commit;
-#   - the chart at the tag (production's Argo CD Application follows the tag, not main).
+#   - the chart and values-production.yaml at the tag (production's Argo CD Application follows
+#     the tag, not main); the digest is written next to the tag in the Application itself.
 # Nothing is rebuilt. Rollback = `git revert` of the promotion commit (make rollback-production).
 name: promote
 
@@ -19,7 +20,6 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository }}/orders-api
   STAGING: apps/orders-api/values-staging.yaml
-  PRODUCTION: apps/orders-api/values-production.yaml
   PROD_APP: platform/apps/orders-api-production.yaml
 
 jobs:
@@ -71,18 +71,20 @@ jobs:
           gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "${GITHUB_REPOSITORY}" \
             --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml"
 
-      - name: Pin digest and chart revision in production
+      - name: Pin digest and revision in production
         env:
           DIGEST: ${{ steps.resolve.outputs.digest }}
         run: |
-          sed -i -E "s|^(  digest: ).*$|\1\"${DIGEST}\"|" "$PRODUCTION"
-          sed -i -E "s|^(      targetRevision: )[^ ]+( # promoted-chart-revision)$|\1${GITHUB_REF_NAME}\2|" "$PROD_APP"
-          grep -q "targetRevision: ${GITHUB_REF_NAME} # promoted-chart-revision" "$PROD_APP" \
-            || { echo "::error::could not set the chart revision in $PROD_APP"; exit 1; }
+          sed -i -E "s|^( +value: ).*( # promoted-digest)$|\1\"${DIGEST}\"\2|" "$PROD_APP"
+          sed -i -E "s|^( +targetRevision: )[^ ]+( # promoted-chart-revision)$|\1${GITHUB_REF_NAME}\2|" "$PROD_APP"
+          if ! grep -q "targetRevision: ${GITHUB_REF_NAME} # promoted-chart-revision" "$PROD_APP" ||
+             ! grep -q "value: \"${DIGEST}\" # promoted-digest" "$PROD_APP"; then
+            echo "::error::could not set the revision and digest in $PROD_APP"; exit 1
+          fi
           git diff --exit-code --quiet && { echo "production already runs ${DIGEST} at ${GITHUB_REF_NAME}"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$PRODUCTION" "$PROD_APP"
+          git add "$PROD_APP"
           git commit \
             -m "chore(production): promote ${GITHUB_REF_NAME} (orders-api ${DIGEST:7:12})" \
             -m "Image: ${IMAGE}@${DIGEST}" \

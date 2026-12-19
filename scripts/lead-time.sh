@@ -13,7 +13,7 @@
 cd "$ROOT" || exit 1
 git fetch --quiet origin main
 
-digest="$(git show origin/main:apps/orders-api/values-production.yaml | sed -nE 's/^  digest: "?(sha256:[0-9a-f]{64})"?.*/\1/p')"
+digest="$(git show origin/main:platform/apps/orders-api-production.yaml | sed -nE 's/^ +value: "?(sha256:[0-9a-f]{64})"? # promoted-digest$/\1/p')"
 [ -n "$digest" ] || die "production has no digest"
 pin="$(git log origin/main --format=%H -S "$digest" -- apps/orders-api/values-staging.yaml | tail -1)"
 [ -n "$pin" ] || die "no staging pin commit for $digest"
@@ -32,7 +32,7 @@ print(int((b - a).total_seconds()))
 PY
 )"
 pin_time="$(git log -1 --format=%cI "$pin")"
-promo="$(git log origin/main --format=%H --grep '^chore(production): promote' -S "$digest" -1 -- apps/orders-api/values-production.yaml)"
+promo="$(git log origin/main --format=%H --grep '^chore(production): promote' -S "$digest" -1 -- platform/apps/orders-api-production.yaml)"
 tag="$(git log -1 --format=%B "$promo" 2>/dev/null | sed -nE 's/^Promoted-Tag: (.*)$/\1/p')"
 git fetch --quiet origin tag "$tag" 2>/dev/null || true
 tag_time="$(git for-each-ref "refs/tags/$tag" --format='%(creatordate:iso-strict)')"
