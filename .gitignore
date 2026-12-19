@@ -1,0 +1,16 @@
+# Local state that must never reach Git
+.lab/
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+
+# Database dumps live on the host, outside the cluster
+backups/*
+!backups/.gitkeep
+
+# Drill raw output (summaries are committed under docs/drills/evidence/)
+load/results/
+
+.DS_Store
+service/bin/
