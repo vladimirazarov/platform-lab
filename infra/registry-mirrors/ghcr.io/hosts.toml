@@ -1,0 +1,5 @@
+# Pull through the local cache (scripts/registry-cache.sh); fall back to the registry itself.
+server = "https://ghcr.io"
+
+[host."http://platform-lab-cache-ghcr-io:5000"]
+  capabilities = ["pull", "resolve"]

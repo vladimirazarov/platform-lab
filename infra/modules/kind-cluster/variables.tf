@@ -20,3 +20,8 @@ variable "backup_dir" {
 variable "kubeconfig_path" {
   type = string
 }
+
+variable "registry_mirrors_dir" {
+  description = "Directory of containerd hosts.toml mirror files, mounted into every node."
+  type        = string
+}

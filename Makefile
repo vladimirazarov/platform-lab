@@ -18,6 +18,7 @@ up: prereqs $(LAB)/secrets.env ## Create everything (cluster, platform, staging,
 	@mkdir -p backups && chmod 0777 backups
 	@scripts/lib.sh release_ready
 	@start=$$(date +%s); \
+	scripts/registry-cache.sh up && \
 	$(TF) init -input=false >/dev/null && \
 	$(TF) apply -auto-approve -input=false $(TF_VARS) && \
 	LAB_START=$$start scripts/wait-healthy.sh && \
@@ -28,6 +29,10 @@ down: ## Destroy the cluster. Backups in ./backups and secrets in .lab/ are kept
 	@# Everything inside the cluster dies with it: drop it from state instead of uninstalling one by one.
 	@for r in $$($(TF) state list 2>/dev/null | grep -v '^module.cluster'); do $(TF) state rm "$$r" >/dev/null; done
 	$(TF) destroy -auto-approve -input=false $(TF_VARS)
+
+.PHONY: cache
+cache: ## Image caches kept between rebuilds: containers and disk used
+	@scripts/registry-cache.sh status
 
 .PHONY: status
 status: ## Argo CD applications, rollouts, and the URLs

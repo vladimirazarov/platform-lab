@@ -19,6 +19,8 @@ module "cluster" {
   name            = var.cluster_name
   backup_dir      = var.backup_dir
   kubeconfig_path = var.kubeconfig_path
+
+  registry_mirrors_dir = abspath("${path.module}/registry-mirrors")
 }
 
 provider "helm" {

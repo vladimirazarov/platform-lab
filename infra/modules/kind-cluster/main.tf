@@ -13,6 +13,15 @@ resource "kind_cluster" "this" {
     kind        = "Cluster"
     api_version = "kind.x-k8s.io/v1alpha4"
 
+    # Pull images through the caches in scripts/registry-cache.sh (mirror files in
+    # var.registry_mirrors_dir, mounted below); each file falls back to the registry itself.
+    containerd_config_patches = [
+      <<-TOML
+      [plugins."io.containerd.grpc.v1.cri".registry]
+        config_path = "/etc/containerd/certs.d"
+      TOML
+    ]
+
     networking {
       disable_default_cni = true
       kube_proxy_mode     = "none"
@@ -40,6 +49,11 @@ resource "kind_cluster" "this" {
         host_path      = var.backup_dir
         container_path = "/backups"
       }
+      extra_mounts {
+        host_path      = var.registry_mirrors_dir
+        container_path = "/etc/containerd/certs.d"
+        read_only      = true
+      }
     }
 
     dynamic "node" {
@@ -49,6 +63,11 @@ resource "kind_cluster" "this" {
         extra_mounts {
           host_path      = var.backup_dir
           container_path = "/backups"
+        }
+        extra_mounts {
+          host_path      = var.registry_mirrors_dir
+          container_path = "/etc/containerd/certs.d"
+          read_only      = true
         }
       }
     }

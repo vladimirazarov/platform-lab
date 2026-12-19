@@ -1,0 +1,5 @@
+# Pull through the local cache (scripts/registry-cache.sh); fall back to the registry itself.
+server = "https://quay.io"
+
+[host."http://platform-lab-cache-quay-io:5000"]
+  capabilities = ["pull", "resolve"]
