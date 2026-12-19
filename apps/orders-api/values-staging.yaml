@@ -8,10 +8,10 @@ image:
 
 # Changing this annotation creates a new revision without a new image (make demo).
 podAnnotations:
-  platform-lab/release: "initial"
+  platform-lab/release: "20261219T155214Z"
 
 faultInjection:
-  errorRate: "0"
+  errorRate: "0.5"
 
 autoscaling:
   minReplicas: 3
