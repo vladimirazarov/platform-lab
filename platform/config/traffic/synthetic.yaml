@@ -84,7 +84,7 @@ spec:
       containers:
         - name: k6
           image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
-          args: ["run", "--quiet", "--no-summary", "/scripts/synthetic.js"]
+          args: ["run", "--quiet", "--summary-mode=disabled", "/scripts/synthetic.js"] # k6 2.x: --no-summary was removed
           env:
             - name: HOST_IP
               valueFrom: { fieldRef: { fieldPath: status.hostIP } }
