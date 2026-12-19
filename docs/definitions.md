@@ -175,7 +175,7 @@ A way to change a database schema so that the version already running keeps work
 3. **Contract**: once no running or rollback-target version uses the old shape, remove it.
 
 Every step is a separate release. Rolling back any single step leaves a version that works with
-the current schema. Migrations run before the new version starts (Argo CD Sync hook, wave 0).
+the current schema. Migrations run before the new version starts (a Job in Argo CD sync wave 0, named after the image digest; not a hook, see the migration Job template).
 
 ## Recovery
 

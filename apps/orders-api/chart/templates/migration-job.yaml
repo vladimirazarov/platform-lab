@@ -1,15 +1,19 @@
-# Schema migrations run before every release: an Argo CD Sync hook in wave 0, after the database
-# (wave -1) and before the Rollout (wave 1). Migrations follow expand/contract, so the version that
-# is still serving keeps working against the new schema. If the Job fails, the sync stops and the
-# Rollout is not changed.
+# Schema migrations run before every release: a Job in sync wave 0, after the database (wave -1)
+# and before the Rollout (wave 1). Argo CD waits for the Job to complete before the next wave; if
+# it fails, the sync stops and the Rollout is not changed. Migrations follow expand/contract, so
+# the version that is still serving keeps working against the new schema.
+#
+# Not a Sync hook: Argo CD skips hooks in a selective sync, and an automated sync that only
+# re-applies out-of-sync resources is one. Drill 4 found it: R1 reached the canary without its
+# migration and failed every request. A plain resource whose name carries the image digest is a
+# new, missing resource on every release, so every kind of sync runs it; the previous release's
+# Job is pruned.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: orders-api-migrate
+  name: orders-api-migrate-{{ .Values.image.digest | trimPrefix "sha256:" | trunc 12 }}
   labels: {{- include "orders-api.labels" . | nindent 4 }}
   annotations:
-    argocd.argoproj.io/hook: Sync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     argocd.argoproj.io/sync-wave: "0"
 spec:
   backoffLimit: 2
