@@ -1,0 +1,53 @@
+# Argo CD: the only writer to the cluster after bootstrap.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 1
+
+configs:
+  params:
+    # TLS ends at the Gateway; argocd-server serves plain HTTP inside the cluster.
+    server.insecure: true
+    # Diff against what the API server would store (defaults filled in, fields owned by other
+    # managers kept). Without it, defaulted fields such as StatefulSet volumeClaimTemplates show as
+    # permanent OutOfSync and `make up` never sees every application Synced.
+    controller.diff.server.side: "true"
+  # Git is the only way to change the cluster: the UI and CLI can read, sync and run resource
+  # actions (Rollout abort/retry), nothing else. selfHeal would undo a manual edit anyway; this
+  # makes the edit impossible to begin with.
+  rbac:
+    policy.default: role:readonly
+    policy.csv: |
+      p, role:operator, applications, sync, */*, allow
+      p, role:operator, applications, action/*, */*, allow
+      g, admin, role:operator
+  cm:
+    # Poll Git every 60 s (default 180 s): shorter commit-to-production time in the lab.
+    timeout.reconciliation: 60s
+    # Health of Argo Rollouts objects is built in; Application health is needed for app-of-apps waves.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+server:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+redis:
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
