@@ -1,0 +1,95 @@
+# A v* tag promotes to production:
+#   - the image digest built from the tagged commit (found by its Source-Commit trailer), or, for a
+#     tag on a commit that did not change service/, the digest staging ran at that commit;
+#   - the chart at the tag (production's Argo CD Application follows the tag, not main).
+# Nothing is rebuilt. Rollback = `git revert` of the promotion commit (make rollback-production).
+name: promote
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/orders-api
+  STAGING: apps/orders-api/values-staging.yaml
+  PRODUCTION: apps/orders-api/values-production.yaml
+  PROD_APP: platform/apps/orders-api-production.yaml
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit the production pin
+      packages: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve the digest for the tagged commit
+        id: resolve
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          tag_sha="$(git rev-parse "${tag}^{commit}")"
+          git merge-base --is-ancestor "$tag_sha" origin/main \
+            || { echo "::error::$tag is not on main; only commits on main can be promoted"; exit 1; }
+
+          # 1. The staging pin whose image was built from exactly this commit.
+          pin="$(git log origin/main --format=%H --grep "^Source-Commit: ${tag_sha}$" -1 -- "$STAGING")"
+          if [ -n "$pin" ]; then
+            how="built from $tag_sha (pin ${pin::7})"
+            src="$pin"
+          elif grep -q '^service/' <<<"$(git diff-tree --no-commit-id --name-only -r "$tag_sha")"; then
+            echo "::error::$tag changed service/ but no staging pin for its image exists yet; wait for release.yml, then tag again"
+            exit 1
+          else
+            # 2. A commit without a new image (config, docs, a pin commit): what staging ran there.
+            how="staging at $tag"
+            src="$tag_sha"
+          fi
+          digest="$(git show "$src:$STAGING" | sed -nE 's/^  digest: "?(sha256:[0-9a-f]{64})"?.*/\1/p')"
+          [ -n "$digest" ] || { echo "::error::no digest pinned in staging at $src"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Promoting ${IMAGE}@${digest} (${how}); chart at ${tag}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the image exists and was built by this repository's release workflow
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.resolve.outputs.digest }}
+        run: |
+          echo "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker buildx imagetools inspect "${IMAGE}@${DIGEST}"
+          gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml"
+
+      - name: Pin digest and chart revision in production
+        env:
+          DIGEST: ${{ steps.resolve.outputs.digest }}
+        run: |
+          sed -i -E "s|^(  digest: ).*$|\1\"${DIGEST}\"|" "$PRODUCTION"
+          sed -i -E "s|^(      targetRevision: )[^ ]+( # promoted-chart-revision)$|\1${GITHUB_REF_NAME}\2|" "$PROD_APP"
+          grep -q "targetRevision: ${GITHUB_REF_NAME} # promoted-chart-revision" "$PROD_APP" \
+            || { echo "::error::could not set the chart revision in $PROD_APP"; exit 1; }
+          git diff --exit-code --quiet && { echo "production already runs ${DIGEST} at ${GITHUB_REF_NAME}"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$PRODUCTION" "$PROD_APP"
+          git commit \
+            -m "chore(production): promote ${GITHUB_REF_NAME} (orders-api ${DIGEST:7:12})" \
+            -m "Image: ${IMAGE}@${DIGEST}" \
+            -m "Promoted-Tag: ${GITHUB_REF_NAME}" \
+            -m "Promoted-At: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
