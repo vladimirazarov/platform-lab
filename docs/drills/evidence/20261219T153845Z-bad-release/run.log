@@ -1,0 +1,6 @@
+2026-12-19T15:38:45Z  == 2. bad release (0.5 of requests fail)
+2026-12-19T15:38:47Z  pushed df3707a: bad, injected errors (FAULT_ERROR_RATE=0.5)
+2026-12-19T15:38:47Z  phase=Healthy step=4 route-canary-weight=0 stable=8557dd54c6 current=8557dd54c6
+2026-12-19T15:39:04Z  phase=Progressing step=0 route-canary-weight=0 stable=8557dd54c6 current=5666ff485d
+2026-12-19T15:39:08Z  phase=Progressing step=1 route-canary-weight=10 stable=8557dd54c6 current=5666ff485d
+2026-12-19T15:40:38Z  phase=Paused step=1 route-canary-weight=10 stable=8557dd54c6 current=5666ff485d

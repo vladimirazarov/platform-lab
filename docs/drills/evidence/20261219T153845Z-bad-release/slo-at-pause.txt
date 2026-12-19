@@ -1,0 +1,3 @@
+orders:sli_errors:ratio_rate5m{namespace="staging"} = 0.04594330400782014
+orders:error_budget_remaining:ratio30d{namespace="staging"} = -6.111749282202586
+orders:sli_errors:ratio_rate5m{namespace="production"} = 0

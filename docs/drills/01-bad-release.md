@@ -47,24 +47,64 @@ instead of a bug) differs.
 
 ## Evidence
 
-*To fill:* link `evidence/<time>-bad-release/summary.md`, and add screenshots of the dashboard
-panels *Rollout: traffic share by ReplicaSet*, *Error ratio*, *Rollout phase* for the drill
-window.
+Run on 2026-12-19, lab about 50 minutes old (`make up` at 15:00 UTC), staging traffic about
+7 requests/s from the synthetic generator only.
+
+- **Attempt 1** (15:38, analysis as first written), stopped by hand:
+  [evidence/20261219T153845Z-bad-release/](evidence/20261219T153845Z-bad-release/)
+  (`analysisruns.yaml`, `requests-by-version.txt`, `alert-rollout-paused.json`, `slo-at-pause.txt`)
+- **Attempt 2** (15:52, after the fix `fce3955`):
+  [evidence/20261219T155213Z-bad-release/summary.md](evidence/20261219T155213Z-bad-release/summary.md)
+  (`analysisruns.yaml`, `canary-requests.txt`, `alerts-and-slo.txt`, `run.log`)
 
 ## Result
 
-*To fill.*
+**Attempt 1: hypothesis refuted.** The canary did not abort. The analysis measured a 2-minute
+window from 30 s after the step began; the canary was younger than the window, so each of the
+first three measurements saw 20 to 60 requests, below the 60-request minimum. Three
+inconclusive measurements paused the rollout with the bad version at 10 %:
+
+| Measure | Measured |
+|---|---|
+| Analysis result | Inconclusive ×3, rollout `Paused` at step 1 (15:40:38) |
+| Bad version exposed | 12 min 15 s at about 9 % of staging traffic, until removed by hand |
+| Failed requests | **248** of 488 answered by the bad version (51 %) |
+| `OrdersApiRolloutPaused` (ticket) | fired 15:50:53, 10 min 15 s after the pause, receiver `ticket` |
+| `OrdersApiErrorBudgetFastBurn` (page) | fired 15:47:32 for staging (see "Young lab" below) |
+| Withdrawal | `git revert` pushed 15:51:4x; staging Healthy on the stable version 15:52:06 |
+| Production | 0 errors |
+
+**Attempt 2: hypothesis confirmed for the gate, two side effects differ.**
 
 | Measure | Hypothesis | Measured |
 |---|---|---|
-| Automatic rollback time | ≤ 120 s | |
-| Peak 5 m error ratio, staging | < 7.2 % | |
-| Failed requests (server-side) | ≤ 60 | |
-| Staging error budget spent, and lab age | see 5. | |
-| `OrdersApiRolloutAborted` fired | yes | |
-| `OrdersApiErrorBudgetFastBurn` fired | no | |
-| Production affected | no | |
+| Automatic rollback time | ≤ 120 s | **120 s** (± 2.1 s at each end, sampling period) |
+| Measurements | 2 breaches | 15:53:36 inconclusive (scrape lag), 15:54:06 **45.8 %**, 15:54:36 **48.1 %** → abort |
+| Peak 5 m error ratio, staging | < 7.2 % | 5.2 % |
+| Failed requests (server-side) | ≤ 60 | **31** of 64 answered by the bad version |
+| Staging error budget, lab age 52 min | see 5. | remaining −613 % after both attempts (279 failures against a budget of 43 requests: 0.5 % of 8 697) |
+| `OrdersApiRolloutAborted` fired | yes | **no**: the revert came 16 s after the abort, before `for: 1m` |
+| `OrdersApiErrorBudgetFastBurn` fired | no | still active from attempt 1; not caused by attempt 2 |
+| Staging Healthy after the revert push | | 16 s |
+| Production affected | no | no: 0 errors |
+
+**Why the first measurement of attempt 2 was still inconclusive:** Prometheus scrapes every
+15 s and `rate()` needs two samples per series, so 60 s after the step began the 1-minute
+window held fewer than 30 of the canary's requests. The gate decided on the second and third
+measurements. Exposure could drop to about 90 s with a lower minimum, at the price of less
+resolution; 120 s is within the hypothesis, so it stays.
+
+**Young lab:** the fast-burn page fired on staging because its `6 h` window held only the 50
+minutes since `make up`. Twelve minutes at 5 % errors are then 5 % over "6 hours". In a lab with
+6 hours of history the same incident reads about 0.17 % and would not page. The alerts are
+right about the data they have; the data is short. This is the "window since `make up`" limit in
+the README, now with a measured example.
 
 ## What changed afterwards
 
-*To fill.*
+- `fce3955` fix(chart): the first measurement waits one full window; window 1 minute, minimum
+  30 requests (was 2 minutes from 30 s, minimum 60). ADR 0003 records the revision.
+- `eedb761` revert(demo): the bad release of attempt 1 taken out through Git.
+- The paused-canary ticket (`OrdersApiRolloutPaused`) is what surfaced attempt 1 without a person
+  watching. It stays; [postmortem 0001](../postmortems/0001-canary-paused-instead-of-aborting.md)
+  covers attempt 1.

@@ -5,7 +5,7 @@ evidence kept here. A number appears in the README only after a drill on this pa
 
 | # | Drill | Proves | Command | Status |
 |---|---|---|---|---|
-| 1 | [Bad release](01-bad-release.md) | A failing version is withdrawn automatically; the SLO holds | `make drill-bad-release` | not run yet |
+| 1 | [Bad release](01-bad-release.md) | A failing version is withdrawn automatically; the SLO holds | `make drill-bad-release` | run 2026-12-19: attempt 1 refuted (paused), fixed, attempt 2 confirmed |
 | 2 | [Node loss under load](02-node-loss.md) | The service survives losing a worker; budget impact is measured | `make drill-node-loss` | not run yet |
 | 3 | [Full rebuild](03-full-rebuild.md) | Everything comes back from Git and a backup; RTO and data loss measured | `make drill-rebuild` | not run yet |
 | 4 | [Breaking schema change](04-schema-change.md) | A column rename never breaks the running version, and the middle release rolls back safely | guided (three PRs) | not run yet |

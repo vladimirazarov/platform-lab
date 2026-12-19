@@ -1,0 +1,31 @@
+[
+    {
+        "annotations": {
+            "runbook_url": "https://github.com/vladimirazarov/platform-lab/blob/main/docs/runbooks/rollout-aborted.md",
+            "summary": "Canary of orders-api in staging has been paused for 10 minutes (analysis inconclusive)"
+        },
+        "endsAt": "2026-12-19T15:54:53.567Z",
+        "fingerprint": "89221de75ca5e30f",
+        "receivers": [
+            {
+                "name": "ticket"
+            }
+        ],
+        "startsAt": "2026-12-19T15:50:53.567Z",
+        "status": {
+            "inhibitedBy": [],
+            "mutedBy": [],
+            "silencedBy": [],
+            "state": "active"
+        },
+        "updatedAt": "2026-12-19T15:50:53.577Z",
+        "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph?g0.expr=max+by+%28exported_namespace%2C+name%29+%28rollout_info%7Bname%3D%22orders-api%22%2Cphase%3D%22Paused%22%7D%29+%3D%3D+1&g0.tab=1",
+        "labels": {
+            "alertname": "OrdersApiRolloutPaused",
+            "exported_namespace": "staging",
+            "name": "orders-api",
+            "prometheus": "monitoring/kube-prometheus-stack-prometheus",
+            "severity": "ticket"
+        }
+    }
+]

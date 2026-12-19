@@ -1,0 +1,11 @@
+2026-12-19T15:52:14Z  == 2. bad release (0.5 of requests fail)
+2026-12-19T15:52:15Z  pushed cf875ef: bad, injected errors (FAULT_ERROR_RATE=0.5)
+2026-12-19T15:52:16Z  phase=Healthy step=4 route-canary-weight=0 stable=8557dd54c6 current=8557dd54c6
+2026-12-19T15:52:32Z  phase=Progressing step=0 route-canary-weight=0 stable=8557dd54c6 current=6875c845b8
+2026-12-19T15:52:36Z  phase=Progressing step=1 route-canary-weight=10 stable=8557dd54c6 current=6875c845b8
+2026-12-19T15:54:36Z  phase=Degraded step=0 route-canary-weight=0 stable=8557dd54c6 current=6875c845b8
+2026-12-19T15:54:36Z  aborted: bad version served traffic for 120s (first canary weight > 0 -> weight 0; sampled every 2.1s)
+2026-12-19T15:54:36Z	automatic rollback time (staging)	120s
+2026-12-19T15:54:36Z  reverting the bad commit in Git (Git must describe what runs)
+2026-12-19T15:54:54Z  staging Healthy again on the stable version (16s after the revert push)
+2026-12-19T15:54:54Z  done; evidence in docs/drills/evidence/20261219T155213Z-bad-release

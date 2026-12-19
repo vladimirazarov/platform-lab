@@ -1,0 +1,4 @@
+peak 5m error ratio staging, 15:52-16:00: [('', 'staging', '0.051724')]
+alerts that fired 15:52-16:00 (max over window): [('OrdersApiErrorBudgetFastBurn', 'staging', '1'), ('OrdersApiRolloutPaused', 'staging', '1'), ('OrdersApiErrorBudgetSlowBurn', 'staging', '1')]
+production 5m error ratio peak: [('', 'production', '0')]
+staging requests since make up: [('', '', '8696.576')]

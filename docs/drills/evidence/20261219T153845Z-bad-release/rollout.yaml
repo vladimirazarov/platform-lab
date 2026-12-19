@@ -1,0 +1,231 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/tracking-id: orders-api-staging:argoproj.io/Rollout:staging/orders-api
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"argoproj.io/v1alpha1","kind":"Rollout","metadata":{"annotations":{"argocd.argoproj.io/sync-wave":"1","argocd.argoproj.io/tracking-id":"orders-api-staging:argoproj.io/Rollout:staging/orders-api"},"labels":{"app.kubernetes.io/managed-by":"Helm","app.kubernetes.io/part-of":"platform-lab","platform-lab/environment":"staging"},"name":"orders-api","namespace":"staging"},"spec":{"revisionHistoryLimit":5,"selector":{"matchLabels":{"app.kubernetes.io/name":"orders-api"}},"strategy":{"canary":{"abortScaleDownDelaySeconds":30,"canaryService":"orders-api-canary","stableService":"orders-api-stable","steps":[{"setWeight":10},{"analysis":{"args":[{"name":"canary-hash","valueFrom":{"podTemplateHashValue":"Latest"}}],"templates":[{"templateName":"orders-api-error-ratio"}]}},{"setWeight":50},{"analysis":{"args":[{"name":"canary-hash","valueFrom":{"podTemplateHashValue":"Latest"}}],"templates":[{"templateName":"orders-api-error-ratio"}]}}],"trafficRouting":{"plugins":{"argoproj-labs/gatewayAPI":{"httpRoute":"orders-api","namespace":"staging"}}}}},"template":{"metadata":{"annotations":{"platform-lab/release":"20261219T153845Z"},"labels":{"app.kubernetes.io/managed-by":"Helm","app.kubernetes.io/name":"orders-api","app.kubernetes.io/part-of":"platform-lab","platform-lab/db-client":"true","platform-lab/environment":"staging"}},"spec":{"automountServiceAccountToken":false,"containers":[{"args":["serve"],"env":[{"name":"DB_HOST","value":"orders-db"},{"name":"DB_USER","valueFrom":{"secretKeyRef":{"key":"username","name":"orders-db"}}},{"name":"DB_PASSWORD","valueFrom":{"secretKeyRef":{"key":"password","name":"orders-db"}}},{"name":"DB_NAME","valueFrom":{"secretKeyRef":{"key":"database","name":"orders-db"}}},{"name":"FAULT_ERROR_RATE","value":"0.5"},{"name":"SHUTDOWN_DELAY","value":"5s"},{"name":"SHUTDOWN_TIMEOUT","value":"20s"},{"name":"GOMEMLIMIT","valueFrom":{"resourceFieldRef":{"divisor":"0","resource":"limits.memory"}}}],"image":"ghcr.io/vladimirazarov/platform-lab/orders-api@sha256:27eff061bd14154eff083a95acd9f1900f0931e30eef724c6daa265aef9d527b","livenessProbe":{"failureThreshold":3,"httpGet":{"path":"/livez","port":"admin"},"periodSeconds":10},"name":"orders-api","ports":[{"containerPort":8080,"name":"http"},{"containerPort":9090,"name":"admin"}],"readinessProbe":{"failureThreshold":2,"httpGet":{"path":"/readyz","port":"admin"},"periodSeconds":5},"resources":{"limits":{"memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true},"startupProbe":{"failureThreshold":30,"httpGet":{"path":"/readyz","port":"admin"},"periodSeconds":2}}],"securityContext":{"runAsGroup":65532,"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}},"serviceAccountName":"orders-api","terminationGracePeriodSeconds":30,"tolerations":[{"effect":"NoExecute","key":"node.kubernetes.io/unreachable","operator":"Exists","tolerationSeconds":30},{"effect":"NoExecute","key":"node.kubernetes.io/not-ready","operator":"Exists","tolerationSeconds":30}],"topologySpreadConstraints":[{"labelSelector":{"matchLabels":{"app.kubernetes.io/name":"orders-api"}},"matchLabelKeys":["rollouts-pod-template-hash"],"maxSkew":1,"nodeTaintsPolicy":"Honor","topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"ScheduleAnyway"}]}}}}
+    rollout.argoproj.io/revision: "2"
+  creationTimestamp: "2026-12-19T15:33:29Z"
+  generation: 5
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: platform-lab
+    platform-lab/environment: staging
+  name: orders-api
+  namespace: staging
+  resourceVersion: "10005"
+  uid: 071ce06e-046d-4c67-8d08-67d54bcd6830
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: orders-api
+  strategy:
+    canary:
+      abortScaleDownDelaySeconds: 30
+      canaryService: orders-api-canary
+      stableService: orders-api-stable
+      steps:
+      - setWeight: 10
+      - analysis:
+          args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+          templates:
+          - templateName: orders-api-error-ratio
+      - setWeight: 50
+      - analysis:
+          args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+          templates:
+          - templateName: orders-api-error-ratio
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: orders-api
+            namespace: staging
+  template:
+    metadata:
+      annotations:
+        platform-lab/release: 20261219T153845Z
+      labels:
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: orders-api
+        app.kubernetes.io/part-of: platform-lab
+        platform-lab/db-client: "true"
+        platform-lab/environment: staging
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - args:
+        - serve
+        env:
+        - name: DB_HOST
+          value: orders-db
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              key: username
+              name: orders-db
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: orders-db
+        - name: DB_NAME
+          valueFrom:
+            secretKeyRef:
+              key: database
+              name: orders-db
+        - name: FAULT_ERROR_RATE
+          value: "0.5"
+        - name: SHUTDOWN_DELAY
+          value: 5s
+        - name: SHUTDOWN_TIMEOUT
+          value: 20s
+        - name: GOMEMLIMIT
+          valueFrom:
+            resourceFieldRef:
+              divisor: "0"
+              resource: limits.memory
+        image: ghcr.io/vladimirazarov/platform-lab/orders-api@sha256:27eff061bd14154eff083a95acd9f1900f0931e30eef724c6daa265aef9d527b
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /livez
+            port: admin
+          periodSeconds: 10
+        name: orders-api
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        - containerPort: 9090
+          name: admin
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 2
+          httpGet:
+            path: /readyz
+            port: admin
+          periodSeconds: 5
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /readyz
+            port: admin
+          periodSeconds: 2
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: orders-api
+      terminationGracePeriodSeconds: 30
+      tolerations:
+      - effect: NoExecute
+        key: node.kubernetes.io/unreachable
+        operator: Exists
+        tolerationSeconds: 30
+      - effect: NoExecute
+        key: node.kubernetes.io/not-ready
+        operator: Exists
+        tolerationSeconds: 30
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: orders-api
+        matchLabelKeys:
+        - rollouts-pod-template-hash
+        maxSkew: 1
+        nodeTaintsPolicy: Honor
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+status:
+  HPAReplicas: 4
+  availableReplicas: 4
+  blueGreen: {}
+  canary:
+    currentStepAnalysisRunStatus:
+      message: Metric "canary-error-ratio" assessed Inconclusive due to inconclusive
+        (3) > inconclusiveLimit (2)
+      name: orders-api-5666ff485d-2-1
+      status: Inconclusive
+    weights:
+      canary:
+        podTemplateHash: 5666ff485d
+        serviceName: orders-api-canary
+        weight: 10
+      stable:
+        podTemplateHash: 8557dd54c6
+        serviceName: orders-api-stable
+        weight: 90
+      verified: true
+  conditions:
+  - lastTransitionTime: "2026-12-19T15:33:57Z"
+    lastUpdateTime: "2026-12-19T15:33:57Z"
+    message: Rollout has minimum availability
+    reason: AvailableReason
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2026-12-19T15:39:03Z"
+    lastUpdateTime: "2026-12-19T15:39:03Z"
+    message: Rollout is not healthy
+    reason: RolloutHealthy
+    status: "False"
+    type: Healthy
+  - lastTransitionTime: "2026-12-19T15:39:03Z"
+    lastUpdateTime: "2026-12-19T15:39:03Z"
+    message: RolloutCompleted
+    reason: RolloutCompleted
+    status: "False"
+    type: Completed
+  - lastTransitionTime: "2026-12-19T15:40:37Z"
+    lastUpdateTime: "2026-12-19T15:40:37Z"
+    message: Rollout is paused
+    reason: RolloutPaused
+    status: Unknown
+    type: Progressing
+  - lastTransitionTime: "2026-12-19T15:40:37Z"
+    lastUpdateTime: "2026-12-19T15:40:37Z"
+    message: Rollout is paused
+    reason: RolloutPaused
+    status: "True"
+    type: Paused
+  controllerPause: true
+  currentPodHash: 5666ff485d
+  currentStepHash: 84b7fdf845
+  currentStepIndex: 1
+  duration:
+    manualPauseStartedAt: "2026-12-19T15:40:37Z"
+    rolloutStartedAt: "2026-12-19T15:39:03Z"
+  message: InconclusiveAnalysisRun
+  observedGeneration: "5"
+  pauseConditions:
+  - reason: InconclusiveAnalysisRun
+    startTime: "2026-12-19T15:40:37Z"
+  phase: Paused
+  readyReplicas: 4
+  replicas: 4
+  selector: app.kubernetes.io/name=orders-api
+  stableRS: 8557dd54c6
+  updatedReplicas: 1

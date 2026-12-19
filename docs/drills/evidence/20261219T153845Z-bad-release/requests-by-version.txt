@@ -1,0 +1,8 @@
+{'code': '500', 'rollouts_pod_template_hash': '8557dd54c6'} 0
+{'code': '503', 'rollouts_pod_template_hash': '8557dd54c6'} 0
+{'code': '200', 'rollouts_pod_template_hash': '8557dd54c6'} 4899
+{'code': '201', 'rollouts_pod_template_hash': '8557dd54c6'} 185
+{'code': '500', 'rollouts_pod_template_hash': '5666ff485d'} 248
+{'code': '503', 'rollouts_pod_template_hash': '5666ff485d'} 0
+{'code': '200', 'rollouts_pod_template_hash': '5666ff485d'} 236
+{'code': '201', 'rollouts_pod_template_hash': '5666ff485d'} 4
