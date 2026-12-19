@@ -30,13 +30,20 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: production
-  # Argo Rollouts moves the HTTPRoute weights during a canary; Argo CD must not undo that.
+  # Argo Rollouts owns these fields during and after a canary; Argo CD must not undo them:
+  #   HTTPRoute weights (traffic split), and the pod-template-hash selector plus managed-by
+  #   annotation it adds to the stable and canary Services.
   ignoreDifferences:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       jsonPointers:
         - /spec/rules/0/backendRefs/0/weight
         - /spec/rules/0/backendRefs/1/weight
+    - group: ""
+      kind: Service
+      jqPathExpressions:
+        - '.spec.selector["rollouts-pod-template-hash"]'
+        - '.metadata.annotations["argo-rollouts.argoproj.io/managed-by-rollouts"]'
   syncPolicy:
     automated:
       prune: true
