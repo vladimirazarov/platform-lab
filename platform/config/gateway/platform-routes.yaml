@@ -1,0 +1,52 @@
+# Routes to the platform UIs. Application routes live in the orders-api chart.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  parentRefs:
+    - { name: lab, namespace: gateway, sectionName: https }
+  hostnames: [grafana.localhost]
+  rules:
+    - backendRefs:
+        - { name: kube-prometheus-stack-grafana, port: 80 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  parentRefs:
+    - { name: lab, namespace: gateway, sectionName: https }
+  hostnames: [prometheus.localhost]
+  rules:
+    - backendRefs:
+        - { name: kube-prometheus-stack-prometheus, port: 9090 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: alertmanager
+  namespace: monitoring
+spec:
+  parentRefs:
+    - { name: lab, namespace: gateway, sectionName: https }
+  hostnames: [alertmanager.localhost]
+  rules:
+    - backendRefs:
+        - { name: kube-prometheus-stack-alertmanager, port: 9093 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  parentRefs:
+    - { name: lab, namespace: gateway, sectionName: https }
+  hostnames: [argocd.localhost]
+  rules:
+    - backendRefs:
+        - { name: argocd-server, port: 80 }

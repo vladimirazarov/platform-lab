@@ -1,0 +1,122 @@
+# Metrics, rules, alert routing and dashboards. Prometheus, Alertmanager and Grafana run on the
+# control-plane node so that stopping a worker in a drill does not interrupt the measurement.
+
+crds:
+  enabled: true
+
+# kind runs these on localhost of the control plane, or not at all (no kube-proxy with Cilium).
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }
+defaultRules:
+  rules:
+    etcd: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeControllerManager: false
+    kubeProxy: false
+
+prometheusOperator:
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # The SLO window is 30 days; keep at least that much.
+    retention: 30d
+    retentionSize: 4GB
+    # Select every ServiceMonitor, PodMonitor and PrometheusRule, not only those of this release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { memory: 1536Mi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+
+alertmanager:
+  alertmanagerSpec:
+    nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+  # Routing by severity. Zero-cost lab: receivers have no external integration; a firing alert is
+  # visible in the Alertmanager UI/API (https://alertmanager.localhost) and that is the evidence.
+  # A real setup adds pagerduty_configs to "page" and a ticketing webhook to "ticket".
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname = "Watchdog"']
+        - receiver: page
+          matchers: ['severity = "page"']
+          repeat_interval: 1h
+        - receiver: ticket
+          matchers: ['severity = "ticket"']
+          repeat_interval: 24h
+        # The chart's built-in rules (TargetDown, KubePodCrashLooping, PrometheusRuleFailures, ...)
+        # use critical/warning. Without these two routes they would end in "null", unseen.
+        - receiver: page
+          matchers: ['severity = "critical"']
+          repeat_interval: 1h
+        - receiver: ticket
+          matchers: ['severity = "warning"']
+          repeat_interval: 24h
+    receivers:
+      - name: "null"
+      - name: page
+      - name: ticket
+    inhibit_rules:
+      # A page for a namespace makes the ticket for the same namespace redundant.
+      - source_matchers: ['severity = "page"']
+        target_matchers: ['severity = "ticket"']
+        equal: [namespace, slo]
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations:
+    - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+  grafana.ini:
+    server:
+      root_url: https://grafana.localhost
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }

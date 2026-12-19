@@ -1,0 +1,31 @@
+controller:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  # Gateway API traffic router plugin. Copied from a multi-arch image by an init container,
+  # so the same values work on arm64 and amd64 laptops.
+  initContainers:
+    - name: copy-gatewayapi-plugin
+      image: ghcr.io/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi:v0.18.0
+      command: ["/bin/sh", "-c"]
+      args: ["cp /bin/rollouts-plugin-trafficrouter-gatewayapi /plugins/"]
+      volumeMounts:
+        - name: gatewayapi-plugin
+          mountPath: /plugins
+  trafficRouterPlugins:
+    - name: argoproj-labs/gatewayAPI
+      location: file:///plugins/rollouts-plugin-trafficrouter-gatewayapi
+  volumes:
+    - name: gatewayapi-plugin
+      emptyDir: {}
+  volumeMounts:
+    - name: gatewayapi-plugin
+      mountPath: /plugins
+providerRBAC:
+  enabled: true
+dashboard:
+  enabled: false
