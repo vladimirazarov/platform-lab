@@ -8,8 +8,9 @@ cd "$(dirname "$0")/.."
 expected="${1:?usage: $0 owner/name}"
 expected="$(tr '[:upper:]' '[:lower:]' <<<"$expected")"
 
-bad="$(grep -rnoiE '(github\.com/|ghcr\.io/)[a-z0-9._-]+/[a-z0-9._-]+' \
-  platform apps infra docs README.md --include='*.yaml' --include='*.tf' --include='*.md' |
+# Only files tracked in Git: caches such as infra/.terraform hold other projects' URLs.
+bad="$(git ls-files -z -- 'platform/*.yaml' 'apps/*.yaml' 'infra/*.tf' 'docs/*.md' README.md |
+  xargs -0 grep -noiE '(github\.com/|ghcr\.io/)[a-z0-9._-]+/[a-z0-9._-]+' |
   grep -viE "(github\.com|ghcr\.io)/${expected}(\.git)?$" |
   grep -viE 'github\.com/(prometheus-community|argoproj|argoproj-labs|cilium|kubernetes-sigs|grafana|yannh|datreeio|cert-manager|rhysd|aquasecurity|actions|docker|azure|opentofu|gitleaks|golangci|kubernetes)/' |
   grep -viE 'ghcr\.io/(argoproj-labs|grafana)/' || true)"
