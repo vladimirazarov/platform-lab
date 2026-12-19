@@ -16,6 +16,10 @@ defaultRules:
     kubeSchedulerRecording: false
     kubeControllerManager: false
     kubeProxy: false
+  # kind nodes are containers on the host's clock and run no NTP: this alert always fires there.
+  # With warning routed to the ticket receiver it would be four permanent tickets.
+  disabled:
+    NodeClockNotSynchronising: true
 
 prometheusOperator:
   nodeSelector: { node-role.kubernetes.io/control-plane: "" }
