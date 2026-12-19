@@ -1,0 +1,8 @@
+2026-12-19T16:23:05Z  restoring orders-20261219T154500Z.dump (12478 bytes) into production
+2026-12-19T16:23:07Z  data restored in 2s; database open again
+{"time":"2026-12-19T16:23:07.854175052Z","level":"INFO","msg":"migrations complete","service":"orders-api","version":"sha-3fe0cec5418fb5b74d7d3664163e066adcd136df","applied":0}
+2026-12-19T16:23:07Z  migrations applied
+2026-12-19T16:23:07Z  restore complete in 2s; orders in production: 140; newest order: 2026-12-19T15:44:35Z
+RESTORED_FILE=/Users/maimeseven/Code/platform-lab-new/backups/production/orders-20261219T154500Z.dump
+RESTORED_ORDERS=140
+RESTORED_NEWEST_ORDER_AT=2026-12-19T15:44:35Z

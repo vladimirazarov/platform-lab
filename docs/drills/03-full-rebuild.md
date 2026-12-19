@@ -1,6 +1,6 @@
 # Drill 3: Full rebuild
 
-**Status: not run yet.**
+**Status: run 2026-12-19. RTO and data loss confirmed; `make up` missed 15 minutes by 35 s.**
 
 ## Hypothesis
 
@@ -37,20 +37,52 @@ the restore (or the restore done before traffic is let in); the lab accepts this
 
 ## Evidence
 
-*To fill:* `evidence/<time>-full-rebuild/summary.md`, `restore.log`.
+[evidence/20261219T161222Z-full-rebuild/summary.md](evidence/20261219T161222Z-full-rebuild/summary.md),
+with `run.log` (the drill script until `make up` gave up), `continue.log` and `restore.log`.
+
+The drill script stopped when `make up` failed its own deadline, before the restore. The
+remaining steps ran by hand with the same scripts and the same clock (`continue.log`); the drill
+script now records a missed deadline and carries on, so the next run needs no hand.
 
 ## Result
 
-*To fill.*
+Lab age at destroy: 57 minutes. Docker VM 7.7 GiB, other clusters stopped, images not cached
+in the new nodes (every `make up` starts with empty kind nodes).
 
 | Measure | Hypothesis | Measured |
 |---|---|---|
-| make down | | |
-| make up | < 15 min | |
-| Restore | < 1 min | |
-| **RTO (measured)** | < 20 min | |
-| **Data loss** | ≤ 15 min of orders | |
+| make down | | 8 s |
+| make up: cluster (kind) | | 20 s |
+| make up: Cilium ready | | 5 min 32 s |
+| make up: Argo CD ready | | 3 min 1 s |
+| make up: Argo CD syncs the platform and both environments | | 6 min 27 s |
+| **make up, total** | < 15 min | **15 min 35 s (935 s): refuted** |
+| Restore (`pg_restore` of a 12 KB dump + migrations) | < 1 min | 3 s |
+| First read of a restored order through the Gateway | | < 2 s after restore |
+| **RTO** = down + up + restore + first read | < 20 min | **15 min 46 s (946 s)**, stall excluded; 26 min 27 s as run |
+| **Data loss** | ≤ 15 min of orders | **12 min** (newest order before 15:56:35, newest restored 15:44:35; 180 of 320 orders) |
+| Backup used | newest | `orders-20261219T154500Z.dump`, taken 11 min 37 s before the destroy |
+
+**`make up` over budget.** Almost all of the 15 minutes is image pulls: Cilium and Argo CD
+together are 8.5 minutes, of which their own start-up is seconds; the first `make up` of the
+day, under memory pressure, took the same order of time. A fresh kind node has an empty image
+cache, so every rebuild downloads every image again. The fix is to keep pulled images outside
+the cluster (see below); until it is measured, the README says 15 min 35 s, not < 15.
+
+**The 641 s stall** was a bug of the drill tooling, not of the platform: the health check
+trusted `.lab/ca.crt` from the destroyed cluster, while `make up` had created a new lab CA, so
+every TLS check failed silently and the wait never ended. The applications were Synced/Healthy
+at 16:12:23. The fix exports the CA of the running cluster every time. The stall is shown
+separately, and the RTO quoted without it, because a person running the recovery would have
+seen `Synced/Healthy` and gone on; the as-run figure is kept so the number is not flattering.
+
+**Data loss is within the RPO,** and it is exactly the age of the backup: the dump at 15:45:00
+held orders up to 15:44:35, the last before the destroy was 15:56:35.
 
 ## What changed afterwards
 
-*To fill.*
+- fix(scripts): `ensure_ca` exports the CA of the cluster that runs now (the stall).
+- fix(drills): the rebuild drill records a missed `make up` deadline and carries on to the
+  restore; the "before" query no longer loses its quotes (the first run printed `THH24` for the
+  hour of the newest order).
+- `make up` time: images to be kept between rebuilds, then this drill run again.

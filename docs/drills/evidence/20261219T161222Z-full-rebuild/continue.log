@@ -1,0 +1,38 @@
+2026-12-19T16:12:22Z  make up missed its deadline at 16:12:00; waiting for all applications (manual continuation)
+2026-12-19T16:12:22Z  waiting for Argo CD applications
+2026-12-19T16:12:23Z  all applications Synced/Healthy
+2026-12-19T16:23:04Z  stall: the health wait used the CA of the previous cluster and never saw 200 (ensure_ca bug); fixed, continuing
+2026-12-19T16:23:04Z  restore
+2026-12-19T16:23:05Z  restoring orders-20261219T154500Z.dump (12478 bytes) into production
+2026-12-19T16:23:07Z  data restored in 2s; database open again
+{"time":"2026-12-19T16:23:07.854175052Z","level":"INFO","msg":"migrations complete","service":"orders-api","version":"sha-3fe0cec5418fb5b74d7d3664163e066adcd136df","applied":0}
+2026-12-19T16:23:07Z  migrations applied
+2026-12-19T16:23:07Z  restore complete in 2s; orders in production: 140; newest order: 2026-12-19T15:44:35Z
+RESTORED_FILE=/Users/maimeseven/Code/platform-lab-new/backups/production/orders-20261219T154500Z.dump
+RESTORED_ORDERS=140
+RESTORED_NEWEST_ORDER_AT=2026-12-19T15:44:35Z
+2026-12-19T16:23:08Z	RTO (down+up+restore+first read, stall excluded)	946s
+2026-12-19T16:23:08Z  evidence: docs/drills/evidence/20261219T161222Z-full-rebuild
+# Full rebuild: 2026-12-19T16:23:08Z
+
+`make up` failed its own 15-minute deadline at 16:12:00 (staging still Progressing; all
+applications were healthy 23 s later), so the drill script stopped after `make up`. The remaining steps (wait for healthy, restore, first
+read) ran by hand with the same scripts: continue.log. Times below are wall clock from the
+`make down` start, so the deadline miss is inside the RTO.
+
+| Measure | Value |
+|---|---|
+| make down | 8 s |
+| make up until all applications Synced/Healthy | 935 s |
+| Stall: health check used the previous cluster's CA (bug, fixed) | 641 s |
+| Restore of orders-20261219T154500Z.dump | 3 s |
+| First read of restored data through the Gateway | 0 s after restore |
+| **RTO as run** (includes the stall) | **1587 s** |
+| **RTO without the stall** | **946 s** |
+| Backup used, taken at (UTC) | 2026-12-19 15:45:00 |
+| Orders before destroy | 320 (newest 2026-12-19T15:56:35Z) |
+| Orders right after restore | 140 (newest 2026-12-19T15:44:35Z) |
+| **Data loss (time)** | **720 s** of orders: newest before minus newest restored |
+| RPO target | 15 min (backup interval) + dump duration |
+
+Raw: run.log (drill script until the deadline), continue.log, restore.log
