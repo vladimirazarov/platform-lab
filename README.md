@@ -22,24 +22,25 @@ Every term used below is defined precisely in [docs/definitions.md](docs/definit
 
 ## Measured numbers
 
-Every number here comes from a recorded drill in [docs/drills/](docs/drills/). None has been
-recorded yet; a cell is filled only by committing the drill's evidence.
+Every number here comes from a recorded drill in [docs/drills/](docs/drills/); a cell is filled
+only by committing the drill's evidence. Measured on 2026-12-19, Docker VM with 7.7 GiB on an
+arm64 Mac, synthetic traffic only.
 
 | Number | Definition | Value | Source |
 |---|---|---|---|
-| `make up` on a clean machine | [definitions](docs/definitions.md#rto-recovery-time-objective-and-measured-rto) | not measured yet | drill 3 |
+| `make up` on a clean machine | [definitions](docs/definitions.md#rto-recovery-time-objective-and-measured-rto) | **15 min 35 s**: over the 15-minute budget, almost all image pulls (before the image caches; warm time not measured yet) | [drill 3](docs/drills/03-full-rebuild.md#result) |
 | Commit-to-staging time (pipeline only) | [definitions](docs/definitions.md#commit-to-production-time) | not measured yet | `make lead-time` |
 | Commit-to-production time (includes the wait for a person to tag) | [definitions](docs/definitions.md#commit-to-production-time) | not measured yet | `make lead-time` |
-| Automatic rollback time | [definitions](docs/definitions.md#automatic-rollback) | not measured yet | drill 1 |
+| Automatic rollback time | [definitions](docs/definitions.md#automatic-rollback) | **120 s**, 31 failed requests, production untouched (first attempt paused instead: [postmortem 0001](docs/postmortems/0001-canary-paused-instead-of-aborting.md)) | [drill 1](docs/drills/01-bad-release.md#result) |
 | Manual rollback time | [definitions](docs/definitions.md#manual-rollback) | not measured yet | drill 4 |
-| RTO (measured) | [definitions](docs/definitions.md#rto-recovery-time-objective-and-measured-rto) | not measured yet | drill 3 |
-| RPO | [definitions](docs/definitions.md#rpo-recovery-point-objective) | target 15 min + dump duration (backup interval); actual data loss not measured yet | drill 3 |
+| RTO (measured) | [definitions](docs/definitions.md#rto-recovery-time-objective-and-measured-rto) | **15 min 46 s** (restore itself 3 s) | [drill 3](docs/drills/03-full-rebuild.md#result) |
+| RPO | [definitions](docs/definitions.md#rpo-recovery-point-objective) | target 15 min + dump duration; **measured data loss 12 min** of orders | [drill 3](docs/drills/03-full-rebuild.md#result) |
 | Client-side failures when a worker node is lost under load, in error-budget terms | [definitions](docs/definitions.md#error-budget) | not measured yet | drill 2 |
 | Fast-burn alert time to fire | [definitions](docs/definitions.md#multi-window-burn-rate-alert) | not measured yet | drill 5 |
 
 ## Quick start
 
-Requirements: Docker with about 8 GB of memory, `kubectl`, `tofu` (OpenTofu ≥ 1.13), `git`,
+Requirements: Docker with about 8 GB of memory (the lab uses about 4.8 GiB; other clusters in the same Docker VM starved its API server on the first run), `kubectl`, `tofu` (OpenTofu ≥ 1.13), `git`,
 `openssl`, `python3`. On macOS: `brew install kubectl opentofu`.
 
 **Step 0, once per repository.** The cluster runs images built by CI, so one must exist first.
