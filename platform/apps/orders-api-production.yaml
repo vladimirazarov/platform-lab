@@ -18,7 +18,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/vladimirazarov/platform-lab.git
-    targetRevision: v0.2.0 # promoted-chart-revision
+    targetRevision: v0.3.1 # promoted-chart-revision
     path: apps/orders-api/chart
     helm:
       releaseName: orders-api
@@ -26,7 +26,7 @@ spec:
         - ../values-production.yaml
       parameters:
         - name: image.digest
-          value: "sha256:44cd43329c8797b9fe7561a3dce6322c3e685c1726cb4a12ddc531d0f1501069" # promoted-digest
+          value: "sha256:773e623004e82a245de80398bbfa8d0ba79b88a8bda87820127cc9c6c10676ae" # promoted-digest
   destination:
     server: https://kubernetes.default.svc
     namespace: production
