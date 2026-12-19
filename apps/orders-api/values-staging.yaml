@@ -4,7 +4,7 @@ hostname: orders.staging.localhost
 
 image:
   # Pinned by the release workflow (.github/workflows/release.yml). Do not edit by hand.
-  digest: "sha256:773e623004e82a245de80398bbfa8d0ba79b88a8bda87820127cc9c6c10676ae"
+  digest: "sha256:083011c9de9473a5ed151dfac556bba5f8dc140c21d74e3f7c2aeb6f6716e946"
 
 # Changing this annotation creates a new revision without a new image (make demo).
 podAnnotations:
