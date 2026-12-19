@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-api-staging
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/vladimirazarov/platform-lab.git
+    targetRevision: main
+    path: apps/orders-api/chart
+    helm:
+      releaseName: orders-api
+      valueFiles:
+        - ../values-staging.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: staging
+  # Argo Rollouts moves the HTTPRoute weights during a canary; Argo CD must not undo that.
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jsonPointers:
+        - /spec/rules/0/backendRefs/0/weight
+        - /spec/rules/0/backendRefs/1/weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m
+    syncOptions:
+      - RespectIgnoreDifferences=true

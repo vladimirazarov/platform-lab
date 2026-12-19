@@ -1,0 +1,73 @@
+# Logical backup every 15 minutes (RPO). pg_dump in custom format to /backups/<namespace>/ on the
+# node; /backups is a directory of the laptop mounted into every kind node, so dumps survive
+# `make down`. Written as *.partial and renamed when complete: a .dump file is always whole.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: orders-db-backup
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "1" }
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: orders-db-backup
+            platform-lab/db-client: "true"
+            {{- include "orders-api.labels" . | nindent 12 }}
+        spec:
+          {{- include "orders-api.controlPlane" . | nindent 10 }}
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: pg-dump
+              image: {{ .Values.postgres.image }}
+              command:
+                - sh
+                - -ec
+                - |
+                  dir="/backups/${NAMESPACE}"
+                  mkdir -p "$dir"
+                  ts="$(date -u +%Y%m%dT%H%M%SZ)"
+                  pg_dump -h orders-db -U "$PGUSER" -d "$PGDATABASE" --format=custom --file="$dir/orders-$ts.dump.partial"
+                  mv "$dir/orders-$ts.dump.partial" "$dir/orders-$ts.dump"
+                  # Keep the newest KEEP dumps, whatever their age: a lab that was down for a week
+                  # must not lose every real dump to the first run after `make up`.
+                  ls -1t "$dir"/orders-*.dump | tail -n +$((KEEP + 1)) | xargs -r rm -f
+                  find "$dir" -name '*.partial' -mmin +60 -delete
+                  echo "backup written: $dir/orders-$ts.dump ($(wc -c < "$dir/orders-$ts.dump") bytes)"
+              env:
+                - name: NAMESPACE
+                  valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+                - name: KEEP
+                  value: {{ .Values.backup.keep | quote }}
+                - name: PGUSER
+                  valueFrom: { secretKeyRef: { name: orders-db, key: username } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: orders-db, key: password } }
+                - name: PGDATABASE
+                  valueFrom: { secretKeyRef: { name: orders-db, key: database } }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 256Mi }
+              securityContext: {{- include "orders-api.containerSecurity" . | nindent 16 }}
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+          volumes:
+            - name: backups
+              hostPath:
+                path: /backups
+                type: Directory

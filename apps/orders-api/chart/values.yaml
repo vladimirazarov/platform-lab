@@ -1,0 +1,64 @@
+# Defaults shared by every environment. Per-environment files: ../values-staging.yaml, ../values-production.yaml.
+
+# staging | production. Required.
+environment: ""
+# Public hostname served through the Gateway. Required.
+hostname: ""
+
+image:
+  repository: ghcr.io/vladimirazarov/platform-lab/orders-api
+  # Image digest (sha256:...). Written by the pipeline; a tag is never used, so what runs is exactly
+  # what was scanned. Required.
+  digest: ""
+
+# Extra pod annotations. Changing one creates a new revision (used by `make demo` for a release
+# without a new image).
+podAnnotations: {}
+
+# Share of business requests answered with HTTP 500 on purpose, "0".."1". Drills only.
+faultInjection:
+  errorRate: "0"
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  # Memory limit only: a CPU limit throttles latency without protecting anything the request doesn't.
+  limits: { memory: 128Mi }
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  minAvailable: 2
+
+# Canary: traffic share of the new version, and the analysis that gates each step.
+canary:
+  steps: [10, 50] # then 100
+  analysis:
+    # Each step: `count` measurements, `interval` apart. More than `failureLimit` breaches aborts.
+    interval: 30s
+    count: 4
+    failureLimit: 1
+    # More than this many measurements with too little traffic pauses the rollout.
+    inconclusiveLimit: 2
+    # Breach: canary error ratio (5xx / all) over `window` above this value.
+    maxErrorRatio: "0.01"
+    window: 2m
+    # Fewer canary requests than this in `window` = inconclusive. At 60 requests one error is 1.7 %,
+    # so a single stray error is one failed measurement, which failureLimit tolerates.
+    minRequests: 60
+  prometheusAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+
+postgres:
+  image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+  storage: 2Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+backup:
+  # RPO = this interval. Dumps go to /backups/<namespace>/ on the node, which is a host directory.
+  schedule: "*/15 * * * *"
+  # Retention by count, not age: the newest 192 dumps (48 h of 15-minute dumps while the lab runs).
+  keep: 192

@@ -1,0 +1,94 @@
+# The application workload. An Argo Rollout instead of a Deployment: a new revision first gets a
+# small share of real traffic and is promoted only if its own error ratio stays under the limit.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: orders-api
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "1" }
+spec:
+  # No `replicas`: the HorizontalPodAutoscaler owns the count.
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {{- include "orders-api.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "orders-api.selector" . | nindent 8 }}
+        {{- include "orders-api.labels" . | nindent 8 }}
+        platform-lab/db-client: "true"
+      {{- with .Values.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: orders-api
+      automountServiceAccountToken: false
+      securityContext: {{- include "orders-api.podSecurity" . | nindent 8 }}
+      # Longer than SHUTDOWN_DELAY + SHUTDOWN_TIMEOUT (5 s + 20 s).
+      terminationGracePeriodSeconds: 30
+      # Default is 300 s: pods of a dead node would stay "Ready" and unreplaced for 5 minutes.
+      # 30 s after the node is marked unreachable, they are evicted and replaced elsewhere.
+      tolerations:
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          # ScheduleAnyway: when a node is lost, replacements may land unevenly rather than not at all.
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels: {{- include "orders-api.selector" . | nindent 14 }}
+          matchLabelKeys: [rollouts-pod-template-hash]
+      containers:
+        - name: orders-api
+          image: {{ include "orders-api.image" . }}
+          args: [serve]
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: admin, containerPort: 9090 }
+          env:
+            {{- include "orders-api.dbEnv" . | nindent 12 }}
+            - name: FAULT_ERROR_RATE
+              value: {{ include "orders-api.faultRate" . | quote }}
+            - name: SHUTDOWN_DELAY
+              value: 5s
+            - name: SHUTDOWN_TIMEOUT
+              value: 20s
+            - name: GOMEMLIMIT
+              valueFrom: { resourceFieldRef: { resource: limits.memory } }
+          startupProbe:
+            httpGet: { path: /readyz, port: admin }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /readyz, port: admin }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /livez, port: admin }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- include "orders-api.containerSecurity" . | nindent 12 }}
+  strategy:
+    canary:
+      stableService: orders-api-stable
+      canaryService: orders-api-canary
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: orders-api
+            namespace: {{ .Release.Namespace }}
+      # After an abort keep the canary pods 30 s for inspection, then scale them down.
+      abortScaleDownDelaySeconds: 30
+      steps:
+        {{- range .Values.canary.steps }}
+        - setWeight: {{ . }}
+        - analysis:
+            templates:
+              - templateName: orders-api-error-ratio
+            args:
+              - name: canary-hash
+                valueFrom: { podTemplateHashValue: Latest }
+        {{- end }}

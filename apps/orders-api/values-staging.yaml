@@ -1,0 +1,18 @@
+# staging: every merge to main lands here automatically.
+environment: staging
+hostname: orders.staging.localhost
+
+image:
+  # Pinned by the release workflow (.github/workflows/release.yml). Do not edit by hand.
+  digest: ""
+
+# Changing this annotation creates a new revision without a new image (make demo).
+podAnnotations:
+  platform-lab/release: "initial"
+
+faultInjection:
+  errorRate: "0"
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 4

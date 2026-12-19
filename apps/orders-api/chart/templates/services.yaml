@@ -1,0 +1,15 @@
+# Two Services over the same pods; Argo Rollouts adds the ReplicaSet hash to each selector, so
+# "stable" always means the promoted version and "canary" the one under test.
+{{- range $role := list "stable" "canary" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-api-{{ $role }}
+  labels: {{- include "orders-api.labels" $ | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "1" }
+spec:
+  selector: {{- include "orders-api.selector" $ | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+{{- end }}

@@ -1,0 +1,48 @@
+# Production changes only by promotion: the chart comes from the promoted tag (written by
+# promote.yml on the line marked promoted-chart-revision), the values from main. A change to the
+# chart on main therefore reaches staging at once and production only with the next tag.
+# Until the first promotion the chart revision is main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-api-production
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/vladimirazarov/platform-lab.git
+      targetRevision: main # promoted-chart-revision
+      path: apps/orders-api/chart
+      helm:
+        releaseName: orders-api
+        valueFiles:
+          - $values/apps/orders-api/values-production.yaml
+    - repoURL: https://github.com/vladimirazarov/platform-lab.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: production
+  # Argo Rollouts moves the HTTPRoute weights during a canary; Argo CD must not undo that.
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jsonPointers:
+        - /spec/rules/0/backendRefs/0/weight
+        - /spec/rules/0/backendRefs/1/weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 2m
+    syncOptions:
+      - RespectIgnoreDifferences=true

@@ -1,0 +1,35 @@
+# Schema migrations run before every release: an Argo CD Sync hook in wave 0, after the database
+# (wave -1) and before the Rollout (wave 1). Migrations follow expand/contract, so the version that
+# is still serving keeps working against the new schema. If the Job fails, the sync stops and the
+# Rollout is not changed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: orders-api-migrate
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: orders-api-migrate
+        platform-lab/db-client: "true"
+        {{- include "orders-api.labels" . | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {{- include "orders-api.podSecurity" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "orders-api.image" . }}
+          args: [migrate]
+          env: {{- include "orders-api.dbEnv" . | nindent 12 }}
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          securityContext: {{- include "orders-api.containerSecurity" . | nindent 12 }}

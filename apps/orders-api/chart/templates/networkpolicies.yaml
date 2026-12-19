@@ -1,0 +1,94 @@
+# Default deny for ingress and egress, then one allow rule per required flow:
+#   DNS · Gateway -> app · Prometheus -> app metrics · DB clients -> database
+# Applied first (wave -2) so no pod ever runs without them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# Cilium's Gateway (Envoy) reaches pods with the reserved "ingress" identity, which a plain
+# NetworkPolicy cannot select; this one rule therefore uses CiliumNetworkPolicy.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-gateway-to-app
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  endpointSelector:
+    matchLabels: {{- include "orders-api.selector" . | nindent 6 }}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-metrics-scrape
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  podSelector:
+    matchLabels: {{- include "orders-api.selector" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+      ports:
+        - { protocol: TCP, port: 9090 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-db-clients-egress
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  podSelector:
+    matchLabels: { platform-lab/db-client: "true" }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: orders-db } }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-db-from-clients
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: orders-db }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { platform-lab/db-client: "true" } }
+      ports:
+        - { protocol: TCP, port: 5432 }

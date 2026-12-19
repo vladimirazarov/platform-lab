@@ -1,0 +1,43 @@
+# Gate for every canary step. One measurement = the canary's own error ratio over `window`:
+#
+#   (5xx responses of canary pods) / (all responses of canary pods)
+#
+# Canary pods are told apart by the rollouts-pod-template-hash label (copied onto the metrics by
+# the PodMonitor). A measurement over fewer than minRequests requests returns nothing: too few to
+# tell 1 % from 0 %. Results:
+#   ratio <= maxErrorRatio      -> success
+#   ratio >  maxErrorRatio      -> failure; more than failureLimit failures aborts the rollout
+#   too few requests (empty)    -> inconclusive; more than inconclusiveLimit of them and the
+#                                  rollout pauses for a person (alert OrdersApiRolloutPaused)
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: orders-api-error-ratio
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "1" }
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: canary-error-ratio
+      initialDelay: 30s
+      interval: {{ .Values.canary.analysis.interval }}
+      count: {{ .Values.canary.analysis.count }}
+      failureLimit: {{ .Values.canary.analysis.failureLimit }}
+      inconclusiveLimit: {{ .Values.canary.analysis.inconclusiveLimit }}
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= {{ .Values.canary.analysis.maxErrorRatio }}
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > {{ .Values.canary.analysis.maxErrorRatio }}
+      provider:
+        prometheus:
+          address: {{ .Values.canary.prometheusAddress }}
+          query: |
+            (
+              (
+                sum(rate(http_requests_total{job="orders-api", namespace="{{ .Release.Namespace }}", rollouts_pod_template_hash="{{"{{"}}args.canary-hash{{"}}"}}", code=~"5.."}[{{ .Values.canary.analysis.window }}]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_total{job="orders-api", namespace="{{ .Release.Namespace }}", rollouts_pod_template_hash="{{"{{"}}args.canary-hash{{"}}"}}"}[{{ .Values.canary.analysis.window }}]))
+            )
+            and on ()
+            sum(increase(http_requests_total{job="orders-api", namespace="{{ .Release.Namespace }}", rollouts_pod_template_hash="{{"{{"}}args.canary-hash{{"}}"}}"}[{{ .Values.canary.analysis.window }}])) >= {{ .Values.canary.analysis.minRequests }}

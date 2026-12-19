@@ -1,0 +1,19 @@
+# Scrape /metrics on the admin port of every orders-api pod. job = "orders-api" (from the pod's
+# app.kubernetes.io/name label); rollouts_pod_template_hash separates canary from stable.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: orders-api
+  labels: {{- include "orders-api.labels" . | nindent 4 }}
+  annotations: { argocd.argoproj.io/sync-wave: "1" }
+spec:
+  jobLabel: app.kubernetes.io/name
+  podTargetLabels:
+    - rollouts-pod-template-hash
+    - platform-lab/environment
+  selector:
+    matchLabels: {{- include "orders-api.selector" . | nindent 6 }}
+  podMetricsEndpoints:
+    - port: admin
+      path: /metrics
+      interval: 15s

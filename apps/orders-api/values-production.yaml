@@ -1,0 +1,15 @@
+# production: changes only by promotion (.github/workflows/promote.yml) or by reverting a promotion.
+environment: production
+hostname: orders.localhost
+
+image:
+  # Copied from staging by the promotion workflow on a v* tag. Do not edit by hand.
+  digest: ""
+
+# Changing this annotation creates a new revision without a new image (make demo).
+podAnnotations:
+  platform-lab/release: "initial"
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 8
