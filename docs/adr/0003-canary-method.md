@@ -26,8 +26,9 @@ HTTPRoute `orders-api`:
 
 - Steps: **10 % → analysis → 50 % → analysis → 100 %**.
 - Analysis per step: 4 measurements, 30 s apart, of the **canary pods' own** error ratio over
-  2 minutes (Prometheus, `rollouts_pod_template_hash` label). More than one measurement above
-  **1 %** aborts. A measurement over fewer than 60 canary requests is inconclusive; more than two
+  1 minute (Prometheus, `rollouts_pod_template_hash` label), the first one minute after the step
+  starts. More than one measurement above **1 %** aborts. A measurement over fewer than 30 canary
+  requests is inconclusive; more than two
   inconclusive measurements pause the rollout for a person (ticket `OrdersApiRolloutPaused`).
   It never promotes blind. The numbers live in `canary.analysis` in the chart's values.yaml.
 - Abort: weight back to 0 immediately; canary pods scaled down after 30 s.
@@ -40,15 +41,20 @@ HTTPRoute `orders-api`:
 
 The 1 % threshold is twice the SLO's 0.5 %: strict enough that a version which would break the SLO
 is stopped. Resolution sets the floor: at 10 % weight the canary gets about 0.7 requests/s, so
-2 minutes hold about 80 requests and one error is 1.25 %. One stray error therefore fails one
+1 minute holds about 40 requests and one error is 2.5 %. One stray error therefore fails one
 measurement, which `failureLimit: 1` tolerates; a real regression fails several. Below 60
 requests a ratio means too little to act on, hence inconclusive.
+
+Revised after drill 1: the first version measured a 2-minute window from 30 s after the step
+started. The canary was younger than the window, every measurement saw fewer than the minimum,
+and the rollout paused with the bad version still at 10 % instead of aborting. The first
+measurement now waits one full window.
 
 ## Consequences
 
 - A bad version is exposed to at most 10 % of requests until the second breached measurement:
-  30 s initial delay + 30 s to the second measurement, if errors start at once (about 60 s,
-  plus the abort itself). Expected, not yet measured: drill 1 measures it.
+  one window (60 s) before the first measurement + 30 s to the second, if errors start at once
+  (about 90 s, plus the abort itself). Drill 1 measures it.
 - The gate judges errors only. A version that is slow but answers is not stopped; nor is a
   regression that appears only at 100 %, since promotion follows the 50 % step.
 - Releases take a few minutes per environment even when healthy; that is the price of evidence.

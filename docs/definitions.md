@@ -127,13 +127,13 @@ Here: **10 % → 50 % → 100 %** of requests, set as weights on the HTTPRoute b
 ### Canary analysis
 The automated gate after each weight step (`apps/orders-api/chart/templates/analysistemplate.yaml`):
 
-- **One measurement** = error ratio of the **canary pods only** over the last 2 minutes
+- **One measurement** = error ratio of the **canary pods only** over the last minute
   (`rollouts_pod_template_hash` = the canary's hash), taken every 30 s, 4 times per step,
-  first one 30 s after the step starts. Values: `canary.analysis` in the chart's values.yaml.
+  first one a full window (1 minute) after the step starts. Values: `canary.analysis` in the chart's values.yaml.
 - **Breach** = measured ratio above **1 %**.
 - **Abort** = more than 1 breach within a step. The Rollout sets the canary weight to 0, marks
   itself `Degraded`, and scales the canary pods down after 30 s.
-- **Inconclusive** = fewer than 60 canary requests in the window: too few to tell 1 % from 0 %.
+- **Inconclusive** = fewer than 30 canary requests in the window: too few to tell 1 % from 0 %.
   More than 2 inconclusive measurements pause the rollout for a person (ticket alert
   `OrdersApiRolloutPaused` after 10 minutes); it never promotes on missing data.
 

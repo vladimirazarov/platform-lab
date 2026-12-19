@@ -44,10 +44,12 @@ canary:
     inconclusiveLimit: 2
     # Breach: canary error ratio (5xx / all) over `window` above this value.
     maxErrorRatio: "0.01"
-    window: 2m
-    # Fewer canary requests than this in `window` = inconclusive. At 60 requests one error is 1.7 %,
-    # so a single stray error is one failed measurement, which failureLimit tolerates.
-    minRequests: 60
+    # Also the delay before the first measurement, so every measurement covers a full window.
+    window: 1m
+    # Fewer canary requests than this in `window` = inconclusive. Synthetic traffic gives the
+    # canary about 40 requests a minute at 10 %. At 30 requests one error is 3.3 %, so a single
+    # stray error is one failed measurement, which failureLimit tolerates.
+    minRequests: 30
   prometheusAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
 
 postgres:

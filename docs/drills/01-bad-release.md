@@ -11,7 +11,7 @@ path. Then:
 2. The first analysis measurements see the canary's error ratio far above 1 % (expected ≈ 50 %).
    After the second breach the rollout aborts.
 3. Canary weight returns to 0 within **≤ 120 s** of the first canary request
-   (30 s initial delay + 2 × 30 s measurements + controller reaction).
+   (one 60 s window before the first measurement + 30 s to the second + controller reaction).
 4. Users see at most 10 % × 50 % = **5 % failed requests**, for that time only.
 5. Failed requests ≈ 10 req/s × 10 % × 50 % × ≤ 120 s ≈ **≤ 60**. Budget spent is
    failures / (0.005 × requests recorded so far): the 30-day window of a lab that is hours old

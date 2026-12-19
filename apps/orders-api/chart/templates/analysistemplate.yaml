@@ -20,7 +20,9 @@ spec:
     - name: canary-hash
   metrics:
     - name: canary-error-ratio
-      initialDelay: 30s
+      # The first measurement waits one full window: a window longer than the canary's age
+      # holds too few requests and reads as inconclusive (found in drill 1).
+      initialDelay: {{ .Values.canary.analysis.window }}
       interval: {{ .Values.canary.analysis.interval }}
       count: {{ .Values.canary.analysis.count }}
       failureLimit: {{ .Values.canary.analysis.failureLimit }}
