@@ -15,7 +15,7 @@ spec:
   project: default
   sources:
     - repoURL: https://github.com/vladimirazarov/platform-lab.git
-      targetRevision: main # promoted-chart-revision
+      targetRevision: v0.1.0 # promoted-chart-revision
       path: apps/orders-api/chart
       helm:
         releaseName: orders-api
