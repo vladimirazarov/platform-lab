@@ -8,7 +8,7 @@ evidence kept here. A number appears in the README only after a drill on this pa
 | 1 | [Bad release](01-bad-release.md) | A failing version is withdrawn automatically; the SLO holds | `make drill-bad-release` | run 2026-12-19: attempt 1 refuted (paused), fixed, attempt 2 confirmed |
 | 2 | [Node loss under load](02-node-loss.md) | The service survives losing a worker; budget impact is measured | `make drill-node-loss` | run 2026-12-19: 2.05 % client failures in a 48 s blackhole, 0 in the SLI; back in 79 s |
 | 3 | [Full rebuild](03-full-rebuild.md) | Everything comes back from Git and a backup; RTO and data loss measured | `make drill-rebuild` | run 2026-12-19: RTO 15 min 46 s, data loss 12 min; `make up` 15 min 35 s (over budget) |
-| 4 | [Breaking schema change](04-schema-change.md) | A column rename never breaks the running version, and the middle release rolls back safely | guided (three PRs) | not run yet |
+| 4 | [Breaking schema change](04-schema-change.md) | A column rename never breaks the running version, and the middle release rolls back safely | guided (three PRs) | run 2026-12-19: 0 failed requests in production across 3 releases and a rollback; staging caught a skipped migration |
 | 5 | [Burn-rate alert](05-burn-rate-alert.md) | The fast-burn page fires, reaches Alertmanager and has a runbook | `make drill-burn-rate` | not run yet |
 
 ## Page format

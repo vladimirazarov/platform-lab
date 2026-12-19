@@ -1,0 +1,199 @@
+apiVersion: v1
+items:
+- apiVersion: argoproj.io/v1alpha1
+  kind: AnalysisRun
+  metadata:
+    annotations:
+      rollout.argoproj.io/revision: "2"
+    creationTimestamp: "2026-12-19T17:13:40Z"
+    generation: 6
+    labels:
+      app.kubernetes.io/name: orders-api
+      rollout-type: Step
+      rollouts-pod-template-hash: 66b7784495
+      step-index: "1"
+    name: orders-api-66b7784495-2-1
+    namespace: production
+    ownerReferences:
+    - apiVersion: argoproj.io/v1alpha1
+      blockOwnerDeletion: true
+      controller: true
+      kind: Rollout
+      name: orders-api
+      uid: 69ef39d7-774f-4aa3-9110-36143794c0b5
+    resourceVersion: "18117"
+    uid: 285ce97d-68f9-4581-92e8-b1966a1a2692
+  spec:
+    args:
+    - name: canary-hash
+      value: 66b7784495
+    metrics:
+    - count: 4
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > 0.01
+      failureLimit: 1
+      inconclusiveLimit: 2
+      initialDelay: 1m
+      interval: 30s
+      name: canary-error-ratio
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+          authentication:
+            basicAuth: {}
+            oauth2: {}
+            sigv4: {}
+          query: |
+            (
+              (
+                sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="{{args.canary-hash}}", code=~"5.."}[1m]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+            )
+            and on ()
+            sum(increase(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="{{args.canary-hash}}"}[1m])) >= 30
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= 0.01
+  status:
+    completedAt: "2026-12-19T17:16:10Z"
+    dryRunSummary: {}
+    metricResults:
+    - consecutiveSuccess: 4
+      count: 4
+      measurements:
+      - finishedAt: "2026-12-19T17:14:40Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:14:40Z"
+        value: '[0]'
+      - finishedAt: "2026-12-19T17:15:10Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:15:10Z"
+        value: '[0]'
+      - finishedAt: "2026-12-19T17:15:40Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:15:40Z"
+        value: '[0]'
+      - finishedAt: "2026-12-19T17:16:10Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:16:10Z"
+        value: '[0]'
+      metadata:
+        ResolvedPrometheusQuery: |
+          (
+            (
+              sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="66b7784495", code=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="66b7784495"}[1m]))
+          )
+          and on ()
+          sum(increase(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="66b7784495"}[1m])) >= 30
+      name: canary-error-ratio
+      phase: Successful
+      successful: 4
+    phase: Successful
+    runSummary:
+      count: 1
+      successful: 1
+    startedAt: "2026-12-19T17:13:40Z"
+- apiVersion: argoproj.io/v1alpha1
+  kind: AnalysisRun
+  metadata:
+    annotations:
+      rollout.argoproj.io/revision: "2"
+    creationTimestamp: "2026-12-19T17:16:12Z"
+    generation: 6
+    labels:
+      app.kubernetes.io/name: orders-api
+      rollout-type: Step
+      rollouts-pod-template-hash: 66b7784495
+      step-index: "3"
+    name: orders-api-66b7784495-2-3
+    namespace: production
+    ownerReferences:
+    - apiVersion: argoproj.io/v1alpha1
+      blockOwnerDeletion: true
+      controller: true
+      kind: Rollout
+      name: orders-api
+      uid: 69ef39d7-774f-4aa3-9110-36143794c0b5
+    resourceVersion: "18623"
+    uid: daf71399-f5f2-45ec-adc8-5d44a2e3369e
+  spec:
+    args:
+    - name: canary-hash
+      value: 66b7784495
+    metrics:
+    - count: 4
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > 0.01
+      failureLimit: 1
+      inconclusiveLimit: 2
+      initialDelay: 1m
+      interval: 30s
+      name: canary-error-ratio
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+          authentication:
+            basicAuth: {}
+            oauth2: {}
+            sigv4: {}
+          query: |
+            (
+              (
+                sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="{{args.canary-hash}}", code=~"5.."}[1m]))
+                or vector(0)
+              )
+              /
+              sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+            )
+            and on ()
+            sum(increase(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="{{args.canary-hash}}"}[1m])) >= 30
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= 0.01
+  status:
+    completedAt: "2026-12-19T17:18:42Z"
+    dryRunSummary: {}
+    metricResults:
+    - consecutiveSuccess: 4
+      count: 4
+      measurements:
+      - finishedAt: "2026-12-19T17:17:12Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:17:12Z"
+        value: '[0]'
+      - finishedAt: "2026-12-19T17:17:42Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:17:42Z"
+        value: '[0]'
+      - finishedAt: "2026-12-19T17:18:12Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:18:12Z"
+        value: '[0]'
+      - finishedAt: "2026-12-19T17:18:42Z"
+        phase: Successful
+        startedAt: "2026-12-19T17:18:42Z"
+        value: '[0]'
+      metadata:
+        ResolvedPrometheusQuery: |
+          (
+            (
+              sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="66b7784495", code=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            sum(rate(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="66b7784495"}[1m]))
+          )
+          and on ()
+          sum(increase(http_requests_total{job="orders-api", namespace="production", rollouts_pod_template_hash="66b7784495"}[1m])) >= 30
+      name: canary-error-ratio
+      phase: Successful
+      successful: 4
+    phase: Successful
+    runSummary:
+      count: 1
+      successful: 1
+    startedAt: "2026-12-19T17:16:12Z"
+kind: List
+metadata:
+  resourceVersion: ""

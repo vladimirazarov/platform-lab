@@ -29,14 +29,14 @@ arm64 Mac, synthetic traffic only.
 | Number | Definition | Value | Source |
 |---|---|---|---|
 | `make up` on a clean machine | [definitions](docs/definitions.md#rto-recovery-time-objective-and-measured-rto) | **15 min 35 s**: over the 15-minute budget, almost all image pulls (before the image caches; warm time not measured yet) | [drill 3](docs/drills/03-full-rebuild.md#result) |
-| Commit-to-staging time (pipeline only) | [definitions](docs/definitions.md#commit-to-production-time) | not measured yet | `make lead-time` |
-| Commit-to-production time (includes the wait for a person to tag) | [definitions](docs/definitions.md#commit-to-production-time) | not measured yet | `make lead-time` |
+| Commit-to-staging time (pipeline only) | [definitions](docs/definitions.md#commit-to-production-time) | **161 s** (CI, multi-arch build, scan, staging pin) | [drill 4](docs/drills/04-schema-change.md#result), `make lead-time` |
+| Commit-to-production time (includes the wait for a person to tag) | [definitions](docs/definitions.md#commit-to-production-time) | **971 s** (16 min 11 s): pipeline 161 s, waiting for the tag 420 s, promotion and canary 390 s | [drill 4](docs/drills/04-schema-change.md#result), `make lead-time` |
 | Automatic rollback time | [definitions](docs/definitions.md#automatic-rollback) | **120 s**, 31 failed requests, production untouched (first attempt paused instead: [postmortem 0001](docs/postmortems/0001-canary-paused-instead-of-aborting.md)) | [drill 1](docs/drills/01-bad-release.md#result) |
-| Manual rollback time | [definitions](docs/definitions.md#manual-rollback) | not measured yet | drill 4 |
+| Manual rollback time | [definitions](docs/definitions.md#manual-rollback) | **416 s**, 0 failed requests under load (the rollback goes through the canary too) | [drill 4](docs/drills/04-schema-change.md#result) |
 | RTO (measured) | [definitions](docs/definitions.md#rto-recovery-time-objective-and-measured-rto) | **15 min 46 s** (restore itself 3 s) | [drill 3](docs/drills/03-full-rebuild.md#result) |
 | RPO | [definitions](docs/definitions.md#rpo-recovery-point-objective) | target 15 min + dump duration; **measured data loss 12 min** of orders | [drill 3](docs/drills/03-full-rebuild.md#result) |
-| Client-side failures when a worker node is lost under load, in error-budget terms | [definitions](docs/definitions.md#error-budget) | not measured yet | drill 2 |
-| Fast-burn alert time to fire | [definitions](docs/definitions.md#multi-window-burn-rate-alert) | not measured yet | drill 5 |
+| Client-side failures when a worker node is lost under load, in error-budget terms | [definitions](docs/definitions.md#error-budget) | **1 269 requests (2.05 %) in a 48 s blackhole = 0.095 % of a 30-day budget**; the server-side SLI saw 0 ([postmortem 0002](docs/postmortems/0002-worker-loss-blackhole.md)) | [drill 2](docs/drills/02-node-loss.md#result) |
+| Fast-burn alert time to fire | [definitions](docs/definitions.md#multi-window-burn-rate-alert) | fired in drill 1 (staging, 8 min 24 s after the first failure, young lab); the dedicated drill 5 is not run yet | [drill 1](docs/drills/01-bad-release.md#result) |
 
 ## Quick start
 

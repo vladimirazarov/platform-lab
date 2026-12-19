@@ -1,6 +1,6 @@
 # Drill 4: Breaking schema change with expand/contract
 
-**Status: not run yet.** This drill is guided: three pull requests, each a normal release.
+**Status: run 2026-12-19. Confirmed in production: zero failed requests across three releases and the rollback. In staging the first attempt of R1 failed, and the canary caught it.** Guided: three pull requests, each a normal release; `scripts/drill-schema-step.sh` runs each production step under load.
 
 ## Goal
 
@@ -105,21 +105,74 @@ kubectl -n production exec orders-db-0 -- psql -U orders -d orders -c 'select na
 
 ## Evidence
 
-*To fill:* per release, the AnalysisRun result, the k6 summary, `\d orders` output, and the
-dashboard error-ratio panel. For the rollback: manual rollback time from
-`make rollback-production` and the 5xx count during it.
+Pull requests [#2 (R1)](https://github.com/vladimirazarov/platform-lab/pull/2),
+[#3 (R2)](https://github.com/vladimirazarov/platform-lab/pull/3),
+[#4 (R3)](https://github.com/vladimirazarov/platform-lab/pull/4). One evidence directory per
+production step, each with `summary.md`, `run.log` (k6's end-of-test summary is in it: the JSON
+export failed on a Docker bind mount), `analysisruns.yaml` and `schema.txt` (`\d orders` and the
+applied migrations after the step):
+
+- [R1 to production, v0.2.0](evidence/20261219T171109Z-schema-r1-expand/summary.md)
+- [R2 to production, v0.3.0](evidence/20261219T173518Z-schema-r2-switch/summary.md)
+- [R2 rolled back to R1](evidence/20261219T174539Z-schema-r2-rollback/summary.md)
+- [R2 again, v0.3.1](evidence/20261219T175551Z-schema-r2-again/summary.md)
+- [R3 to production, v0.4.0](evidence/20261219T180605Z-schema-r3-contract/summary.md)
+
+![Drill 4 graphs](evidence/20261219-schema-change/graphs.svg)
+
+The graph shows each handover between versions (ReplicaSets) through the 10 %, 50 %, 100 %
+canary steps, and no server-side 5xx at any point.
 
 ## Result
 
-*To fill.*
+Production, k6 at 30 iterations/s (63 requests/s) for 10 minutes around each step:
 
-| Step | 5xx (server) | Client failures (k6) | Notes |
+| Step | 5xx (server) | Client failures (k6) | Push/tag to production Healthy |
 |---|---|---|---|
-| R1 to production | | | |
-| R2 to production | | | |
-| R2 rolled back to R1 | | | manual rollback time: |
-| R2 again, then R3 | | | |
+| R1 to production (v0.2.0) | 0 of 42 294 | 0 of 37 803 | 425 s |
+| R2 to production (v0.3.0) | 0 of 42 271 | 0 of 37 800 | 421 s |
+| **R2 rolled back to R1** (`make rollback-production`) | **0** of 42 360 | **0** of 37 803 | **manual rollback time 416 s** |
+| R2 again (v0.3.1) | 0 of 42 398 | 0 of 37 803 | 409 s |
+| R3 to production (v0.4.0) | 0 of 42 149 | 0 of 37 803 | 392 s |
+
+**The hypothesis held where it was written for:** with each migration applied before its
+release, the version still serving never broke, and R1 served correctly on top of R2's schema
+(rows without `customer_email`) during and after the rollback.
+
+**Commit-to-production time** for R3 (`make lead-time`): **971 s**. Pipeline (CI, build, scan,
+staging pin) 161 s; waiting for the tag 420 s (staging canary of R3 plus R2's re-promotion in
+production); promotion and production canary 390 s.
+
+**Manual rollback is slow: 416 s.** A rollback is a new release of the old digest and goes
+through the same canary steps and analysis. That is deliberate (the old version is checked
+against live traffic too), but it means "roll back" takes about 7 minutes, not seconds. Argo
+Rollouts' own abort is the fast path (drill 1: 120 s); `make rollback-production` is for a
+version that has already been promoted.
+
+### Staging, first attempt of R1: refuted, caught by the canary
+
+R1 reached staging without its migration. Argo CD's automated sync for the new pin was a
+*selective* sync (only the Rollout and the migration Job were out of sync), and Argo CD does
+not run hooks in a selective sync; the migration Job was a `Sync` hook. Schema stayed at 0001,
+the R1 canary queried a column that did not exist, and **every one of its requests failed:
+65 HTTP 500**. The analysis measured an error ratio of 1.0 twice and aborted at 16:43:49; the
+stable version kept serving the other 90 %. Production was never affected: the tag came after
+the fix.
+
+Fix `c4e5c07`: the migration Job is a plain resource in wave 0, named after the image digest,
+so every release adds a new Job that any sync, selective or not, applies and waits for. After
+the fix the Job ran (16:55:19), the Rollout was retried, and R1 passed its analysis in staging.
+The fix was in place for every production step above.
+
+This is the strongest result of the drill: the expand/contract plan was correct, and the
+failure came from the delivery mechanism. A test of the migration files alone would not have
+found it.
 
 ## What changed afterwards
 
-*To fill.*
+- `c4e5c07` fix(chart): migrations as a per-release Job in sync wave 0 instead of a Sync hook.
+- `scripts/drill-schema-step.sh`: one step of this drill under load, with its evidence.
+- Open: `scripts/k6.sh` should write its summary where Docker can mount it (the JSON export
+  failed for these steps; the text summary in `run.log` has the numbers).
+- Open: a faster manual rollback path for emergencies (skip the canary steps for a known-good
+  digest), with the trade-off written down in ADR 0003.

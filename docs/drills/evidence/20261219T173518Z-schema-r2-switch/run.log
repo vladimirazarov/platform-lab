@@ -1,0 +1,57 @@
+2026-12-19T17:35:18Z  k6 orders.js: 30 it/s for 10m against production (Envoy at 172.18.0.4:8443)
+2026-12-19T17:35:50Z  pushed tag v0.3.0
+2026-12-19T17:42:51Z  production Healthy on 8959b4d94 (was 66b7784495), 421s after the promote
+2026-12-19T17:42:51Z  waiting for k6 to finish its 10m
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:create}
+    ✓ 'p(95)<500' p(95)=5.81ms
+
+    server_errors
+    ✓ 'rate<0.005' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 36000   59.999516/s
+    checks_succeeded...: 100.00% 36000 out of 36000
+    checks_failed......: 0.00%   0 out of 36000
+
+    ✓ create is 201
+    ✓ get is 200
+
+    CUSTOM
+    server_errors..................: 0.00%  0 out of 37800
+
+    HTTP
+    http_req_duration..............: avg=1.52ms p(50)=1.12ms p(95)=4.13ms p(99)=8.05ms  max=73.27ms
+      { expected_response:true }...: avg=1.52ms p(50)=1.12ms p(95)=4.13ms p(99)=8.05ms  max=73.27ms
+      { name:create }..............: avg=2.25ms p(50)=1.51ms p(95)=5.81ms p(99)=10.31ms max=73.27ms
+    http_req_failed................: 0.00%  0 out of 37800
+    http_reqs......................: 37800  62.999492/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.55ms p(50)=2.7ms  p(95)=7.81ms p(99)=13.39ms max=82.91ms
+    iterations.....................: 18000  29.999758/s
+    vus............................: 0      min=0          max=0 
+    vus_max........................: 50     min=50         max=50
+
+    NETWORK
+    data_received..................: 32 MB  53 kB/s
+    data_sent......................: 8.4 MB 14 kB/s
+
+
+
+2026-12-19T17:45:19Z  summary: docs/drills/evidence/20261219T173518Z-schema-r2-switch/k6-summary.json
+# Schema change, r2-switch (promote v0.3.0): 2026-12-19T17:45:19Z
+
+| Measure | Value |
+|---|---|
+| Stable ReplicaSet before -> after | 66b7784495 -> 8959b4d94 (Healthy) |
+| Time from the promote to production Healthy on the new version | 421 s |
+| Server-side 5xx / requests over the window (601 s) | 0 / 42270.78137286624 |
+| Load | k6 30 it/s; client-side numbers in k6-summary.json |
+
+Raw: run.log, k6-summary.json, analysisruns.yaml, schema.txt
