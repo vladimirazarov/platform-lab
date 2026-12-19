@@ -1,0 +1,107 @@
+# Synthetic traffic: a constant, low request rate to both environments through the Gateway.
+# It gives the SLO a steady denominator and gives every canary step data to analyse even when
+# nobody is using the shop. It is part of the measured traffic; drills add k6 load on top.
+# Mostly reads: one create per 20 iterations (0.25 orders/s, about 22k rows a day per environment),
+# so the 2Gi database volume and the backups stay small for weeks.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: load
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: synthetic-traffic
+  namespace: load
+data:
+  synthetic.js: |
+    // Synthetic traffic generator. Drill load scripts live in load/.
+    import http from 'k6/http';
+    import { check } from 'k6';
+
+    const HOST_IP = __ENV.HOST_IP;
+    const RATE = parseInt(__ENV.RATE || '5', 10);
+
+    export const options = {
+      // Envoy listens on every node's host network on 8443; reach it through this pod's node.
+      hosts: {
+        'orders.localhost:443': `${HOST_IP}:8443`,
+        'orders.staging.localhost:443': `${HOST_IP}:8443`,
+      },
+      insecureSkipTLSVerify: true, // internal CA; the gateway certificate is checked in drills with curl --cacert
+      summaryTrendStats: ['avg', 'p(95)', 'p(99)'],
+      scenarios: {
+        // maxVUs: when requests slow down (a drill), k6 adds VUs to keep the rate instead of
+        // quietly sending less traffic.
+        production: { executor: 'constant-arrival-rate', rate: RATE, timeUnit: '1s', duration: '8760h', preAllocatedVUs: 10, maxVUs: 60, exec: 'shop', env: { BASE: 'https://orders.localhost' } },
+        staging:    { executor: 'constant-arrival-rate', rate: RATE, timeUnit: '1s', duration: '8760h', preAllocatedVUs: 10, maxVUs: 60, exec: 'shop', env: { BASE: 'https://orders.staging.localhost' } },
+      },
+    };
+
+    export function shop() {
+      const base = __ENV.BASE;
+      if (__ITER % 20 === 0) {
+        const body = JSON.stringify({
+          customer_email: `synthetic+${__VU}@example.com`,
+          items: [{ sku: 'SKU-1', quantity: 1 + (__ITER % 3), unit_price_cents: 1299 }],
+        });
+        const created = http.post(`${base}/orders`, body, { headers: { 'Content-Type': 'application/json' }, tags: { name: 'create' } });
+        check(created, { 'create 201': (r) => r.status === 201 });
+        return;
+      }
+      const list = http.get(`${base}/orders?limit=20`, { tags: { name: 'list' } });
+      check(list, { 'list 200': (r) => r.status === 200 });
+      if (__ITER % 2 === 0 && list.status === 200) {
+        const orders = list.json('orders') || [];
+        if (orders.length > 0) {
+          const got = http.get(`${base}/orders/${orders[__ITER % orders.length].id}`, { tags: { name: 'get' } });
+          check(got, { 'get 200': (r) => r.status === 200 });
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: synthetic-traffic
+  namespace: load
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: synthetic-traffic }
+  template:
+    metadata:
+      labels: { app: synthetic-traffic }
+    spec:
+      # Run on the control plane: a worker stopped in a drill must not stop the traffic that measures it.
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: k6
+          image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+          args: ["run", "--quiet", "--no-summary", "/scripts/synthetic.js"]
+          env:
+            - name: HOST_IP
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: RATE
+              value: "5"
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: scripts
+          configMap: { name: synthetic-traffic }
+        - name: tmp
+          emptyDir: {}
