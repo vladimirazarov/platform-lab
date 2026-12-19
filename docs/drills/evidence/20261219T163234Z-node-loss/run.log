@@ -1,0 +1,54 @@
+2026-12-19T16:32:34Z  victim node: platform-lab-worker3 (1 orders-api pods)
+2026-12-19T16:32:34Z  k6 orders.js: 50 it/s for 10m against production (Envoy at 172.18.0.4:8443)
+2026-12-19T16:35:34Z  stopping platform-lab-worker3; 3 orders-api pods Ready before the stop
+2026-12-19T16:36:26Z  victim's pods out of the Service endpoints 48s after the stop
+2026-12-19T16:36:57Z  3 Ready orders-api pods on surviving nodes, 79s after the stop
+2026-12-19T16:40:38Z  starting platform-lab-worker3 again
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{name:create}
+    ✓ 'p(95)<500' p(95)=6.02ms
+
+    server_errors
+    ✗ 'rate<0.005' rate=2.04%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 58862  98.102441/s
+    checks_succeeded...: 98.15% 57776 out of 58862
+    checks_failed......: 1.84%  1086 out of 58862
+
+    ✗ create is 201
+      ↳  96% — ✓ 28938 / ✗ 986
+    ✗ get is 200
+      ↳  99% — ✓ 28838 / ✗ 100
+
+    CUSTOM
+    server_errors..................: 2.04% 1269 out of 61921
+
+    HTTP
+    http_req_duration..............: avg=31.25ms p(50)=991.66µs p(95)=3.1ms   p(99)=959.3ms max=5s      
+      { expected_response:true }...: avg=1.28ms  p(50)=978.75µs p(95)=2.35ms  p(99)=6.13ms  max=434.37ms
+      { name:create }..............: avg=50.59ms p(50)=1.24ms   p(95)=6.02ms  p(99)=2.07s   max=5s      
+    http_req_failed................: 2.04% 1269 out of 61921
+    http_reqs......................: 61921 103.200728/s
+
+    EXECUTION
+    dropped_iterations.............: 77    0.128332/s
+    iteration_duration.............: avg=64.89ms p(50)=2.16ms   p(95)=13.09ms p(99)=2.49s   max=5.38s   
+    iterations.....................: 29924 49.87288/s
+    vus............................: 0     min=0             max=110
+    vus_max........................: 127   min=50            max=127
+
+    NETWORK
+    data_received..................: 52 MB 86 kB/s
+    data_sent......................: 14 MB 23 kB/s
+
+
+
+time="2026-12-19T16:42:35Z" level=error msg="thresholds on metrics 'server_errors' have been crossed"
+2026-12-19T16:42:35Z  summary: docs/drills/evidence/20261219T163234Z-node-loss/k6-summary.json
+2026-12-19T16:42:35Z  evidence: docs/drills/evidence/20261219T163234Z-node-loss

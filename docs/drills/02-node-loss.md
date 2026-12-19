@@ -1,6 +1,6 @@
 # Drill 2: Node loss under load
 
-**Status: not run yet.**
+**Status: run 2026-12-19. Recovery confirmed; the failures were invisible to the SLI, as predicted; observability was not as independent of the workers as assumed.**
 
 ## Hypothesis
 
@@ -47,22 +47,48 @@ when the surviving nodes hold as many Ready pods as there were before the stop (
 
 ## Evidence
 
-*To fill:* `evidence/<time>-node-loss/summary.md`; dashboard panels *Request rate by status*,
-*Pods by node*, *Error ratio*; the k6 summary (client-side failure rate, p95, p99).
+[evidence/20261219T163234Z-node-loss/summary.md](evidence/20261219T163234Z-node-loss/summary.md),
+`k6-summary.json`, `pods-on-victim-before.txt`, `pods-after.txt`, `run.log`, and the graphs
+below (Prometheus range queries, the same the dashboard uses; `scripts/plot-drill.py`). The
+lab's CA is not trusted by the browser used for the run, so there are no Grafana screenshots.
+
+![Drill 2 graphs](evidence/20261219T163234Z-node-loss/graphs.svg)
 
 ## Result
 
-*To fill.*
+k6: 50 iterations/s, 103 requests/s, 10 minutes, 61 921 requests. `platform-lab-worker3` stopped
+at 16:35:34 with 1 of the 3 production pods (and a staging pod, the Argo CD repo server, the
+Cilium operator and kube-state-metrics).
 
 | Measure | Hypothesis | Measured |
 |---|---|---|
-| Client-side failure rate during the drill | < 5 % overall, concentrated in ≤ 60 s | |
-| Server-side 5xx during the drill | ≈ 0 | |
-| Minimum replicas Ready on surviving nodes after the stop | ≤ 120 s | |
-| Production error budget spent | | |
+| Client-side failure rate during the drill | < 5 % overall, concentrated in ≤ 60 s | **2.05 %** (1 269 of 61 921): 0.095 % of a 30-day error budget at this rate |
+| Blackhole: victim's pods out of the Service endpoints | ≤ 60 s | **48 s** |
+| Server-side 5xx during the drill | ≈ 0 | **0** of 64 719: the failed requests never reached a pod |
+| Pods Ready on surviving nodes back to 3 | ≤ 120 s | **79 s** |
+| Production error budget (server-side SLI) | unchanged | 85.6 % → 98.2 %: rose, because 10 minutes of clean load diluted the young lab's earlier errors |
+| p99 of `create` | | 2.07 s, max 5 s (k6 timeout): requests stuck on the dead pod's connections |
+
+**Confirmed:** the failures are confined to the blackhole window: 1 269 is about a third of
+103 requests/s over 48 s (≈ 1 650); the rest timed out or was answered before the connections broke. The
+replacement pod was Ready 79 s after the stop: 48 s to notice the node, 30 s of
+`tolerationSeconds`, about 1 s to start.
+
+**The SLI did not see it,** exactly as written in the hypothesis: the server-side error budget
+says nothing happened. A user saw 1 269 failures. That is the measured size of the SLI's known
+gap, and it is why this drill reports the client-side number.
+
+**Refuted: observability is independent of the workers.** kube-state-metrics ran on the victim.
+From the stop until it was rescheduled, every pod- and node-level series it exports was missing:
+the second graph has a 5-minute hole, and any alert built on `kube_*` series would have gone
+silent exactly when it mattered. The orders-api request metrics (scraped from the pods by the
+Prometheus on the control-plane node) kept flowing.
 
 ## What changed afterwards
 
-*To fill.* Likely candidates if the hypothesis holds: Envoy retries on connect failure
-(HTTPRoute retry, Gateway API experimental), outlier detection, or a shorter
-node-monitor grace period, each with its own trade-off.
+- fix(monitoring): kube-state-metrics pinned to the control-plane node (not yet re-measured).
+- [Postmortem 0002](../postmortems/0002-worker-loss-blackhole.md) with action items: shorten the
+  blackhole (node-monitor grace period, Envoy outlier detection or retry on connect failure),
+  schedule kube-state-metrics on the control-plane node with the rest of the observability, and
+  an edge SLI from Envoy so that the budget sees what users see.
+- `scripts/plot-drill.py`: drill graphs from Prometheus without a browser.

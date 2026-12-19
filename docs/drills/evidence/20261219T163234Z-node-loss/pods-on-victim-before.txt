@@ -1,0 +1,11 @@
+NAMESPACE     NAME                                                        READY   STATUS      RESTARTS   AGE   IP             NODE                   NOMINATED NODE   READINESS GATES
+argocd        argocd-repo-server-686766df8-j4kk7                          1/1     Running     0          28m   10.244.1.157   platform-lab-worker3   <none>           <none>
+kube-system   cilium-envoy-7f887                                          1/1     Running     0          35m   172.18.0.2     platform-lab-worker3   <none>           <none>
+kube-system   cilium-operator-5c54455f59-s26j2                            1/1     Running     0          35m   172.18.0.2     platform-lab-worker3   <none>           <none>
+kube-system   cilium-qh9gs                                                1/1     Running     0          35m   172.18.0.2     platform-lab-worker3   <none>           <none>
+monitoring    kube-prometheus-stack-kube-state-metrics-79c4d74856-kn6pm   1/1     Running     0          25m   10.244.1.253   platform-lab-worker3   <none>           <none>
+monitoring    kube-prometheus-stack-prometheus-node-exporter-ww87w        1/1     Running     0          25m   172.18.0.2     platform-lab-worker3   <none>           <none>
+production    orders-api-57c4bd64b4-jr7ck                                 1/1     Running     0          21m   10.244.1.233   platform-lab-worker3   <none>           <none>
+production    orders-api-migrate-rrzqv                                    0/1     Completed   0          21m   10.244.1.144   platform-lab-worker3   <none>           <none>
+staging       orders-api-8557dd54c6-59q4g                                 1/1     Running     0          20m   10.244.1.101   platform-lab-worker3   <none>           <none>
+staging       orders-api-migrate-8k66j                                    0/1     Completed   0          21m   10.244.1.162   platform-lab-worker3   <none>           <none>

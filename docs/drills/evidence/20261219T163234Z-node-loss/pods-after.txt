@@ -1,0 +1,8 @@
+NAME                              READY   STATUS      RESTARTS   AGE     IP             NODE                         NOMINATED NODE   READINESS GATES
+orders-api-57c4bd64b4-7xqth       1/1     Running     0          30m     10.244.2.60    platform-lab-worker          <none>           <none>
+orders-api-57c4bd64b4-snbxx       1/1     Running     0          30m     10.244.3.173   platform-lab-worker2         <none>           <none>
+orders-api-57c4bd64b4-wl8jk       1/1     Running     0          5m41s   10.244.2.118   platform-lab-worker          <none>           <none>
+orders-api-migrate-rrzqv          0/1     Completed   0          31m     <none>         platform-lab-worker3         <none>           <none>
+orders-db-0                       1/1     Running     0          31m     10.244.0.221   platform-lab-control-plane   <none>           <none>
+orders-db-backup-29961615-rxlkb   0/1     Completed   0          27m     10.244.0.192   platform-lab-control-plane   <none>           <none>
+orders-db-backup-29961630-h8mh2   0/1     Completed   0          12m     10.244.0.195   platform-lab-control-plane   <none>           <none>
