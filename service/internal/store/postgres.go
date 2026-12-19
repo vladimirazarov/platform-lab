@@ -24,9 +24,9 @@ func (p *Postgres) Create(ctx context.Context, email, currency string, items []I
 	var o Order
 	err := pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `
-			INSERT INTO orders (customer_email, total_cents, currency)
-			VALUES ($1, $2, $3)
-			RETURNING id, customer_email, status, total_cents, currency, created_at`,
+			INSERT INTO orders (customer_email, email, total_cents, currency)
+			VALUES ($1, $1, $2, $3)
+			RETURNING id, COALESCE(email, customer_email) AS customer_email, status, total_cents, currency, created_at`,
 			email, total, currency,
 		).Scan(&o.ID, &o.CustomerEmail, &o.Status, &o.TotalCents, &o.Currency, &o.CreatedAt)
 		if err != nil {
@@ -51,7 +51,7 @@ func (p *Postgres) Create(ctx context.Context, email, currency string, items []I
 func (p *Postgres) Get(ctx context.Context, id string) (Order, error) {
 	var o Order
 	err := p.pool.QueryRow(ctx, `
-		SELECT id, customer_email, status, total_cents, currency, created_at
+		SELECT id, COALESCE(email, customer_email) AS customer_email, status, total_cents, currency, created_at
 		FROM orders WHERE id = $1`, id,
 	).Scan(&o.ID, &o.CustomerEmail, &o.Status, &o.TotalCents, &o.Currency, &o.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
@@ -71,7 +71,7 @@ func (p *Postgres) Get(ctx context.Context, id string) (Order, error) {
 func (p *Postgres) List(ctx context.Context, limit int, after *Cursor) ([]Order, error) {
 	var rows pgx.Rows
 	var err error
-	const cols = `id, customer_email, status, total_cents, currency, created_at`
+	const cols = `id, COALESCE(email, customer_email) AS customer_email, status, total_cents, currency, created_at`
 	if after == nil {
 		rows, err = p.pool.Query(ctx, `SELECT `+cols+` FROM orders
 			ORDER BY created_at DESC, id DESC LIMIT $1`, limit)
